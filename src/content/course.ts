@@ -1,0 +1,68 @@
+import type { Exercise, Lesson, Unit } from "./types";
+import { isCorrect, normalizeAnswer } from "./answer";
+import { PART1 } from "./part1";
+import { PART2 } from "./part2";
+
+export { normalizeAnswer };
+
+export const COURSE: Unit[] = withIcons([...PART1, ...PART2]);
+
+/** Darslar tartib bilan (ochilish tartibi shu). */
+export const LESSONS: Lesson[] = COURSE.flatMap((u) => u.lessons);
+
+export const PASS_RATIO = 0.7;
+
+export function findLesson(id: string): { lesson: Lesson; index: number } | undefined {
+  const index = LESSONS.findIndex((x) => x.id === id);
+  return index === -1 ? undefined : { lesson: LESSONS[index], index };
+}
+
+export function gradeExercise(ex: Exercise, given: unknown): boolean {
+  return isCorrect(ex as { answer: string; accept?: string[] }, given);
+}
+
+/** AI ustozga uzatiladigan dars konteksti (ElevenLabs dynamic variables). */
+export function teacherContext(lesson: Lesson): Record<string, string> {
+  return {
+    lesson_title: lesson.title,
+    lesson_grammar: `${lesson.grammar.topic}. ${lesson.grammar.explain.join(" ")}`.slice(0, 1500),
+    lesson_words: lesson.words.map((w) => `${w.en} (${w.uz})`).join(", ").slice(0, 800),
+  };
+}
+
+/**
+ * Har bir so'z va grammatika misoliga rasm (3D) beradi:
+ * - rasmi yo'q so'z kursdagi shu so'zning rasmini oladi;
+ * - misol gapi ichidagi eng mos so'zning rasmini oladi (avval darsning o'z so'zlari).
+ */
+function withIcons(units: Unit[]): Unit[] {
+  const global = new Map<string, string>();
+  for (const u of units) for (const les of u.lessons) {
+    for (const w of [...les.words, ...les.homework.memorize]) if (w.icon) global.set(w.en.toLowerCase(), w.icon);
+  }
+  const tokens = (s: string) => s.toLowerCase().replace(/[^a-z' ]/g, " ").split(/\s+/).filter(Boolean);
+  const pick = (sentence: string, own: Map<string, string>) => {
+    const t = tokens(sentence);
+    const byLen = (m: Map<string, string>) =>
+      t.filter((x) => m.has(x)).sort((a, b) => b.length - a.length)[0];
+    const hit = byLen(own) ?? byLen(global);
+    return hit ? (own.get(hit) ?? global.get(hit)) : undefined;
+  };
+  return units.map((u) => ({
+    ...u,
+    lessons: u.lessons.map((les) => {
+      const fill = (w: Lesson["words"][number]) => (w.icon ? w : { ...w, icon: global.get(w.en.toLowerCase()) });
+      const words = les.words.map(fill);
+      const own = new Map(words.filter((w) => w.icon).map((w) => [w.en.toLowerCase(), w.icon as string]));
+      return {
+        ...les,
+        words,
+        grammar: {
+          ...les.grammar,
+          examples: les.grammar.examples.map((ex) => (ex.icon ? ex : { ...ex, icon: pick(ex.en, own) })),
+        },
+        homework: { ...les.homework, memorize: les.homework.memorize.map(fill) },
+      };
+    }),
+  }));
+}

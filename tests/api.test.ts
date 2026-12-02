@@ -1,0 +1,496 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { app, TEACHER_SESSIONS_PER_DAY } from "../src/worker/app";
+import { LESSONS } from "../src/content/course";
+import { isCorrect } from "../src/content/answer";
+import { createTestD1 } from "./d1-shim";
+import { ICONS_3D } from "../src/web/icons3d";
+import { ALPHABET } from "../src/content/alphabet";
+
+const BASE = "https://osson.test";
+let env: Record<string, unknown>;
+
+beforeEach(() => {
+  env = { DB: createTestD1(), PASSWORD_LOGIN: "on" };
+});
+
+async function req(path: string, init: RequestInit & { cookie?: string } = {}) {
+  const headers = new Headers(init.headers);
+  if (init.cookie) headers.set("Cookie", init.cookie);
+  if (init.body) headers.set("Content-Type", "application/json");
+  return app.request(`${BASE}${path}`, { ...init, headers }, env);
+}
+
+let userCounter = 0;
+
+/** Yangi foydalanuvchi ro'yxatdan o'tkazadi va sessiya cookie'sini qaytaradi. */
+async function newSession(ip = "1.2.3.4", email = `user${++userCounter}@gmail.com`, password = "parol1234"): Promise<string> {
+  const res = await req("/api/auth/register", {
+    method: "POST", headers: { "CF-Connecting-IP": ip }, body: JSON.stringify({ email, password }),
+  });
+  expect(res.status).toBe(201);
+  return cookieFrom(res);
+}
+
+function cookieFrom(res: Response): string {
+  const set = res.headers.get("Set-Cookie")!;
+  expect(set).toMatch(/HttpOnly/);
+  expect(set).toMatch(/Secure/);
+  expect(set).toMatch(/SameSite=Lax/);
+  return set.split(";")[0];
+}
+
+const login = (email: string, password: string, ip = "1.2.3.4") =>
+  req("/api/auth/login", { method: "POST", headers: { "CF-Connecting-IP": ip }, body: JSON.stringify({ email, password }) });
+
+const lessonAnswers = (i: number) => Object.fromEntries(LESSONS[i].exercises.map((e) => [e.id, e.answer]));
+const homeworkAnswers = (i: number) =>
+  Object.fromEntries(LESSONS[i].homework.exercises.map((e) => [e.id, e.answer]));
+
+const post = (cookie: string, path: string, body: unknown) =>
+  req(path, { method: "POST", cookie, body: JSON.stringify(body) });
+
+const submitLesson = (cookie: string, i: number, answers = lessonAnswers(i)) =>
+  post(cookie, `/api/lessons/${LESSONS[i].id}/submit`, { answers });
+const submitHomework = (cookie: string, i: number, answers = homeworkAnswers(i)) =>
+  post(cookie, `/api/lessons/${LESSONS[i].id}/homework/submit`, { answers });
+
+describe("content", () => {
+  it("has 10 foundation lessons plus grammar lessons, each with grammar, words, exercises and homework", () => {
+    expect(LESSONS.length).toBeGreaterThanOrEqual(16);
+    for (const lesson of LESSONS) {
+      expect(lesson.grammar.explain.length).toBeGreaterThan(0);
+      expect(lesson.grammar.examples.length).toBeGreaterThan(0);
+      expect(lesson.words.length).toBeGreaterThanOrEqual(6);
+      expect(lesson.exercises.length).toBeGreaterThanOrEqual(8);
+      expect(lesson.homework.memorize.length).toBeGreaterThanOrEqual(10);
+      expect(lesson.homework.exercises.length).toBeGreaterThanOrEqual(8);
+    }
+  });
+
+  it("after lesson 10, homework gives at least 20 words that are new to the course", () => {
+    const seen = new Set<string>();
+    LESSONS.forEach((lesson, i) => {
+      const fresh = lesson.homework.memorize.filter((w) => !seen.has(w.en.toLowerCase()));
+      if (i >= 10) {
+        expect(lesson.homework.memorize.length, lesson.id).toBeGreaterThanOrEqual(20);
+        expect(fresh.length, lesson.id).toBeGreaterThanOrEqual(20);
+        expect(lesson.homework.exercises.length, lesson.id).toBeGreaterThanOrEqual(10);
+      }
+      for (const w of [...lesson.words, ...lesson.homework.memorize]) seen.add(w.en.toLowerCase());
+    });
+  });
+
+  it("lesson 1 includes the 26-letter alphabet with 5 vowels", () => {
+    expect(LESSONS[0].alphabet).toBe(true);
+    expect(ALPHABET.map((l) => l.upper).join("")).toBe("ABCDEFGHIJKLMNOPQRSTUVWXYZ");
+    expect(ALPHABET.filter((l) => l.vowel).map((l) => l.upper)).toEqual(["A", "E", "I", "O", "U"]);
+  });
+
+  it("every word and grammar example has a 3D image", () => {
+    for (const lesson of LESSONS) {
+      for (const w of [...lesson.words, ...lesson.homework.memorize]) {
+        expect(w.icon && ICONS_3D[w.icon], `${lesson.id}: ${w.en}`).toBeTruthy();
+      }
+      for (const ex of lesson.grammar.examples) expect(ex.icon && ICONS_3D[ex.icon], `${lesson.id}: ${ex.en}`).toBeTruthy();
+    }
+  });
+
+  it("has unique exercise ids and every answer is achievable", () => {
+    const ids = new Set<string>();
+    for (const lesson of LESSONS) {
+      for (const ex of [...lesson.exercises, ...lesson.homework.exercises]) {
+        expect(ids.has(ex.id), ex.id).toBe(false);
+        ids.add(ex.id);
+        if (ex.type === "order") {
+          expect([...ex.words].sort().join(" "), ex.id).toBe(ex.answer.split(" ").sort().join(" "));
+        } else if (ex.type === "choice" || ex.type === "listen") {
+          expect(ex.options, ex.id).toContain(ex.answer);
+          expect(new Set(ex.options).size, ex.id).toBe(ex.options.length);
+        }
+      }
+    }
+  });
+
+  it("accepts answers regardless of case, punctuation, apostrophe style and alternatives", () => {
+    const ex = { answer: "I don't know", accept: ["I do not know"] };
+    expect(isCorrect(ex, "i don’t know.")).toBe(true);
+    expect(isCorrect(ex, "  I do  not know ")).toBe(true);
+    expect(isCorrect(ex, "I know")).toBe(false);
+    expect(isCorrect(ex, 42)).toBe(false);
+  });
+});
+
+describe("auth: email + password", () => {
+  it("registers, keeps the session and returns the user", async () => {
+    const cookie = await newSession("1.2.3.4", "Ali@Gmail.com");
+    const me: any = await (await req("/api/me", { cookie })).json();
+    expect(me.user).toMatchObject({ email: "ali@gmail.com", hasPassword: true, google: false, xp: 0 });
+  });
+
+  it("requires a valid email and a password of at least 8 characters", async () => {
+    const reg = (body: unknown) => req("/api/auth/register", { method: "POST", body: JSON.stringify(body) });
+    expect(((await (await reg({ email: "yaroqsiz", password: "parol1234" })).json()) as any).error).toBe("invalid_email");
+    expect(((await (await reg({ email: "a@gmail.com", password: "1234567" })).json()) as any).error).toBe("weak_password");
+    expect((await reg({ email: "a@gmail.com", password: 12345678 })).status).toBe(400);
+    expect((await reg({ email: "a@gmail.com", password: "12345678" })).status).toBe(201);
+  });
+
+  it("rejects a duplicate email", async () => {
+    await newSession("1.2.3.4", "same@gmail.com");
+    const res = await req("/api/auth/register", { method: "POST", body: JSON.stringify({ email: "SAME@gmail.com", password: "boshqa1234" }) });
+    expect(res.status).toBe(409);
+  });
+
+  it("stores only a salted hash of the password and of the session token", async () => {
+    const cookie = await newSession("1.2.3.4", "h@gmail.com", "maxfiy-parol");
+    const raw = (env.DB as any).raw;
+    const u = raw.prepare("SELECT password_hash FROM users").get();
+    expect(u.password_hash).toMatch(/^pbkdf2-sha256\$100000\$/);
+    expect(u.password_hash).not.toContain("maxfiy-parol");
+    const sess = raw.prepare("SELECT token_hash FROM sessions").get();
+    expect(sess.token_hash).not.toBe(cookie.split("=")[1]);
+  });
+
+  it("logs in with the right password only, with the same error for unknown emails", async () => {
+    await newSession("1.2.3.4", "k@gmail.com", "togri-parol");
+    const bad = await login("k@gmail.com", "notogri-parol");
+    const unknown = await login("yoq@gmail.com", "togri-parol");
+    expect(bad.status).toBe(401);
+    expect(unknown.status).toBe(401);
+    expect(await bad.json()).toEqual(await unknown.json());
+    const ok = await login("K@gmail.com", "togri-parol");
+    expect(ok.status).toBe(200);
+    expect((await req("/api/me", { cookie: cookieFrom(ok) })).status).toBe(200);
+  });
+
+  it("rate-limits password guessing per email", async () => {
+    await newSession("1.2.3.4", "t@gmail.com", "togri-parol");
+    for (let i = 0; i < 10; i++) expect((await login("t@gmail.com", `xato${i}xato`, `5.5.5.${i}`)).status).toBe(401);
+    expect((await login("t@gmail.com", "togri-parol", "6.6.6.6")).status).toBe(429);
+  });
+
+  it("rate-limits registration per IP", async () => {
+    for (let i = 0; i < 10; i++) await newSession("9.9.9.9");
+    const res = await req("/api/auth/register", {
+      method: "POST", headers: { "CF-Connecting-IP": "9.9.9.9" }, body: JSON.stringify({ email: "z@gmail.com", password: "parol1234" }),
+    });
+    expect(res.status).toBe(429);
+  });
+
+  it("logout ends the session on the server", async () => {
+    const cookie = await newSession();
+    expect((await req("/api/auth/logout", { method: "POST", cookie })).status).toBe(200);
+    expect((await req("/api/me", { cookie })).status).toBe(401);
+  });
+
+  it("expired sessions are rejected", async () => {
+    const cookie = await newSession();
+    (env.DB as any).raw.prepare("UPDATE sessions SET expires_at = 1").run();
+    expect((await req("/api/me", { cookie })).status).toBe(401);
+  });
+
+  it("rejects cross-origin writes", async () => {
+    const body = JSON.stringify({ email: "o@gmail.com", password: "parol1234" });
+    expect((await req("/api/auth/login", { method: "POST", body, headers: { Origin: "https://evil.example" } })).status).toBe(403);
+    expect((await req("/api/auth/register", { method: "POST", body, headers: { Origin: "null" } })).status).toBe(403);
+  });
+
+  it("requires a session for protected routes", async () => {
+    expect((await req("/api/me")).status).toBe(401);
+    expect((await req(`/api/lessons/${LESSONS[0].id}`)).status).toBe(401);
+    expect((await req("/api/me", { cookie: "osson_sid=forged" })).status).toBe(401);
+    expect((await req("/api/session", { method: "POST" })).status).toBe(404);
+  });
+
+  it("sends security headers", async () => {
+    const res = await req("/api/health");
+    expect(res.headers.get("Content-Security-Policy")).toContain("default-src 'self'");
+    expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+  });
+});
+
+describe("auth: Google and Apple", () => {
+  const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const idToken = (claims: Record<string, unknown>) => `${b64({ alg: "RS256" })}.${b64(claims)}.sig`;
+  const googleEnv = (claims: Record<string, unknown>) => {
+    const calls: { url: string; body: string }[] = [];
+    env.GOOGLE_CLIENT_ID = "gid.apps.googleusercontent.com";
+    env.GOOGLE_CLIENT_SECRET = "gsecret";
+    env.FETCH = async (url: string, init: RequestInit) => {
+      calls.push({ url, body: String(init.body) });
+      return new Response(JSON.stringify({ id_token: idToken(claims) }), { status: 200 });
+    };
+    return calls;
+  };
+  const okClaims = () => ({
+    iss: "https://accounts.google.com", aud: "gid.apps.googleusercontent.com", sub: "g-123",
+    email: "Ali@gmail.com", email_verified: true, exp: Math.floor(Date.now() / 1000) + 600,
+  });
+
+  async function startGoogle() {
+    const res = await req("/api/auth/google/start");
+    expect(res.status).toBe(302);
+    const loc = new URL(res.headers.get("Location")!);
+    expect(loc.host).toBe("accounts.google.com");
+    expect(loc.searchParams.get("code_challenge_method")).toBe("S256");
+    expect(loc.searchParams.get("redirect_uri")).toBe(`${BASE}/api/auth/google/callback`);
+    return { state: loc.searchParams.get("state")!, cookie: res.headers.get("Set-Cookie")!.split(";")[0] };
+  }
+
+  it("by default offers only Google: password and Apple sign-in are switched off", async () => {
+    delete env.PASSWORD_LOGIN;
+    googleEnv(okClaims());
+    expect(await (await req("/api/auth/providers")).json()).toEqual({ google: true, apple: false, password: false });
+    const body = JSON.stringify({ email: "a@gmail.com", password: "parol1234" });
+    expect((await req("/api/auth/register", { method: "POST", body })).status).toBe(404);
+    expect((await req("/api/auth/login", { method: "POST", body })).status).toBe(404);
+    Object.assign(env, { APPLE_CLIENT_ID: "a", APPLE_TEAM_ID: "b", APPLE_KEY_ID: "c", APPLE_PRIVATE_KEY: "d" });
+    expect(((await (await req("/api/auth/providers")).json()) as any).apple).toBe(false);
+    expect((await req("/api/auth/apple/start")).headers.get("Location")).toBe("/#/login?error=provider_disabled");
+  });
+
+  it("lists providers only when configured", async () => {
+    expect(await (await req("/api/auth/providers")).json()).toEqual({ google: false, apple: false, password: true });
+    googleEnv(okClaims());
+    expect(await (await req("/api/auth/providers")).json()).toEqual({ google: true, apple: false, password: true });
+    const res = await req("/api/auth/apple/start");
+    expect(res.headers.get("Location")).toBe("/#/login?error=provider_disabled");
+  });
+
+  it("signs in with Google, using PKCE and keeping the secret on the server", async () => {
+    const calls = googleEnv(okClaims());
+    const { state, cookie } = await startGoogle();
+    const res = await req(`/api/auth/google/callback?code=abc&state=${state}`, { cookie });
+    expect(res.headers.get("Location")).toBe("/#/");
+    expect(calls[0].url).toBe("https://oauth2.googleapis.com/token");
+    expect(calls[0].body).toContain("code_verifier=");
+    const session = res.headers.getSetCookie().find((x) => x.startsWith("osson_sid="))!.split(";")[0];
+    const me: any = await (await req("/api/me", { cookie: session })).json();
+    expect(me.user).toMatchObject({ email: "ali@gmail.com", google: true, hasPassword: false });
+
+    // Ikkinchi kirish o'sha akkauntga tushadi.
+    const again = await startGoogle();
+    await req(`/api/auth/google/callback?code=abc&state=${again.state}`, { cookie: again.cookie });
+    expect((env.DB as any).raw.prepare("SELECT COUNT(*) n FROM users").get().n).toBe(1);
+  });
+
+  it("rejects a wrong or missing state (login CSRF)", async () => {
+    googleEnv(okClaims());
+    const { cookie } = await startGoogle();
+    expect((await req("/api/auth/google/callback?code=abc&state=boshqa", { cookie })).headers.get("Location"))
+      .toBe("/#/login?error=oauth_state");
+    expect((await req("/api/auth/google/callback?code=abc&state=x")).headers.get("Location"))
+      .toBe("/#/login?error=oauth_state");
+  });
+
+  it("rejects tokens for another app or expired tokens", async () => {
+    for (const bad of [{ aud: "boshqa-app" }, { exp: 1 }, { iss: "https://evil.example" }]) {
+      googleEnv({ ...okClaims(), ...bad });
+      const { state, cookie } = await startGoogle();
+      const res = await req(`/api/auth/google/callback?code=abc&state=${state}`, { cookie });
+      expect(res.headers.get("Location")).toBe("/#/login?error=oauth_failed");
+    }
+    expect((env.DB as any).raw.prepare("SELECT COUNT(*) n FROM users").get().n).toBe(0);
+  });
+
+  it("does not silently link Google to an existing password account", async () => {
+    await newSession("1.2.3.4", "ali@gmail.com");
+    googleEnv(okClaims());
+    const { state, cookie } = await startGoogle();
+    const res = await req(`/api/auth/google/callback?code=abc&state=${state}`, { cookie });
+    expect(res.headers.get("Location")).toBe("/#/login?error=email_exists");
+  });
+
+  it("builds a signed Apple client secret", async () => {
+    const { appleClientSecret } = await import("../src/worker/auth");
+    const kp = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+    const pkcs8 = Buffer.from(await crypto.subtle.exportKey("pkcs8", kp.privateKey)).toString("base64");
+    const jwt = await appleClientSecret({
+      APPLE_CLIENT_ID: "uz.osson.web", APPLE_TEAM_ID: "TEAM123", APPLE_KEY_ID: "KEY123",
+      APPLE_PRIVATE_KEY: `-----BEGIN PRIVATE KEY-----\n${pkcs8}\n-----END PRIVATE KEY-----`,
+    });
+    const [h, p, sig] = jwt.split(".");
+    expect(JSON.parse(Buffer.from(h, "base64url").toString())).toEqual({ alg: "ES256", kid: "KEY123" });
+    expect(JSON.parse(Buffer.from(p, "base64url").toString())).toMatchObject({ iss: "TEAM123", sub: "uz.osson.web", aud: "https://appleid.apple.com" });
+    const valid = await crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" }, kp.publicKey, Buffer.from(sig, "base64url"), new TextEncoder().encode(`${h}.${p}`),
+    );
+    expect(valid).toBe(true);
+  });
+});
+
+describe("lessons", () => {
+  it("unlocks only the first lesson for a new user", async () => {
+    const cookie = await newSession();
+    const data: any = await (await req("/api/course", { cookie })).json();
+    const flat = data.units.flatMap((u: any) => u.lessons);
+    expect(flat[0].unlocked).toBe(true);
+    expect(flat.slice(1).every((l: any) => !l.unlocked)).toBe(true);
+    expect((await req(`/api/lessons/${LESSONS[1].id}`, { cookie })).status).toBe(403);
+    expect((await submitLesson(cookie, 1)).status).toBe(403);
+  });
+
+  it("does not send homework answers with the lesson", async () => {
+    const cookie = await newSession();
+    const data: any = await (await req(`/api/lessons/${LESSONS[0].id}`, { cookie })).json();
+    expect(data.lesson.grammar.topic).toBeTruthy();
+    expect(data.lesson.homework).toBeUndefined();
+  });
+
+  it("grades on the server and awards XP", async () => {
+    const cookie = await newSession();
+    const body: any = await (await submitLesson(cookie, 0)).json();
+    expect(body.passed).toBe(true);
+    expect(body.score).toBe(LESSONS[0].exercises.length);
+    expect(body.xpGained).toBe(LESSONS[0].exercises.length * 10);
+    expect(body.user.streak).toBe(1);
+    expect(body.homeworkUnlocked).toBe(true);
+  });
+
+  it("does not pass or award XP below 70%", async () => {
+    const cookie = await newSession();
+    const first = LESSONS[0].exercises[0];
+    const body: any = await (await submitLesson(cookie, 0, { [first.id]: first.answer })).json();
+    expect(body.passed).toBe(false);
+    expect(body.xpGained).toBe(0);
+    expect(body.homeworkUnlocked).toBe(false);
+  });
+
+  it("gives reduced XP on replay and keeps the best score", async () => {
+    const cookie = await newSession();
+    await submitLesson(cookie, 0);
+    const replay: any = await (await submitLesson(cookie, 0)).json();
+    expect(replay.xpGained).toBe(LESSONS[0].exercises.length * 2);
+    await submitLesson(cookie, 0, {});
+    const course: any = await (await req("/api/course", { cookie })).json();
+    expect(course.units[0].lessons[0].bestScore).toBe(LESSONS[0].exercises.length);
+  });
+
+  it("rejects malformed submissions", async () => {
+    const cookie = await newSession();
+    const url = `/api/lessons/${LESSONS[0].id}/submit`;
+    expect((await req(url, { method: "POST", cookie, body: "not json" })).status).toBe(400);
+    expect((await post(cookie, url, { answers: [] })).status).toBe(400);
+    expect((await post(cookie, "/api/lessons/nope/submit", {})).status).toBe(404);
+  });
+});
+
+describe("homework", () => {
+  it("is locked until the lesson is passed", async () => {
+    const cookie = await newSession();
+    expect((await req(`/api/lessons/${LESSONS[0].id}/homework`, { cookie })).status).toBe(403);
+    expect((await submitHomework(cookie, 0)).status).toBe(403);
+  });
+
+  it("is served without answers and graded on the server", async () => {
+    const cookie = await newSession();
+    await submitLesson(cookie, 0);
+    const hw: any = await (await req(`/api/lessons/${LESSONS[0].id}/homework`, { cookie })).json();
+    expect(hw.homework.memorize.length).toBeGreaterThanOrEqual(10);
+    for (const ex of hw.homework.exercises) {
+      expect(ex.answer).toBeUndefined();
+      expect(ex.accept).toBeUndefined();
+    }
+    const res: any = await (await submitHomework(cookie, 0)).json();
+    expect(res.passed).toBe(true);
+    expect(res.nextLessonId).toBe(LESSONS[1].id);
+  });
+
+  it("the next lesson needs both the lesson and its homework", async () => {
+    const cookie = await newSession();
+    await submitLesson(cookie, 0);
+    expect((await req(`/api/lessons/${LESSONS[1].id}`, { cookie })).status).toBe(403);
+    await submitHomework(cookie, 0, {});
+    expect((await req(`/api/lessons/${LESSONS[1].id}`, { cookie })).status).toBe(403);
+    await submitHomework(cookie, 0);
+    expect((await req(`/api/lessons/${LESSONS[1].id}`, { cookie })).status).toBe(200);
+    const course: any = await (await req("/api/course", { cookie })).json();
+    expect(course.units[0].lessons[0].homeworkDone).toBe(true);
+  });
+
+  it("the whole course can be completed in order", async () => {
+    const cookie = await newSession();
+    for (let i = 0; i < LESSONS.length; i++) {
+      expect((await submitLesson(cookie, i)).status, LESSONS[i].id).toBe(200);
+      expect((await submitHomework(cookie, i)).status, LESSONS[i].id).toBe(200);
+    }
+    const course: any = await (await req("/api/course", { cookie })).json();
+    const flat = course.units.flatMap((u: any) => u.lessons);
+    expect(flat.every((l: any) => l.completed && l.homeworkDone)).toBe(true);
+  });
+
+  it("isolates progress between users", async () => {
+    const a = await newSession("1.1.1.1");
+    const b = await newSession("2.2.2.2");
+    await submitLesson(a, 0);
+    await submitHomework(a, 0);
+    const course: any = await (await req("/api/course", { cookie: b })).json();
+    expect(course.units[0].lessons[0].completed).toBe(false);
+    expect(course.units[0].lessons[1].unlocked).toBe(false);
+  });
+});
+
+describe("AI teacher", () => {
+  const fakeFetch = (calls: string[]) =>
+    (async (url: string, init?: RequestInit) => {
+      calls.push(`${url} ${new Headers(init?.headers).get("xi-api-key")}`);
+      return new Response(JSON.stringify({ signed_url: "wss://api.elevenlabs.io/v1/convai/conversation?agent_id=x&conversation_signature=s" }));
+    }) as unknown as typeof fetch;
+
+  it("is unavailable without server configuration", async () => {
+    const cookie = await newSession();
+    const res = await post(cookie, "/api/teacher/session", { lessonId: LESSONS[0].id });
+    expect(res.status).toBe(503);
+  });
+
+  it("returns a signed URL and lesson context, keeping the key on the server", async () => {
+    const calls: string[] = [];
+    env = { ...env, ELEVENLABS_API_KEY: "secret-key", ELEVENLABS_AGENT_ID: "agent_x", FETCH: fakeFetch(calls) };
+    const cookie = await newSession();
+    const res = await post(cookie, "/api/teacher/session", { lessonId: LESSONS[0].id });
+    expect(res.status).toBe(200);
+    const body: any = await res.json();
+    expect(body.signedUrl).toMatch(/^wss:\/\//);
+    expect(body.dynamicVariables.lesson_title).toBe(LESSONS[0].title);
+    expect(JSON.stringify(body)).not.toContain("secret-key");
+    expect(calls[0]).toContain("agent_id=agent_x");
+    expect(calls[0]).toContain("secret-key");
+  });
+
+  it("requires a session and an unlocked lesson", async () => {
+    env = { ...env, ELEVENLABS_API_KEY: "k", ELEVENLABS_AGENT_ID: "a", FETCH: fakeFetch([]) };
+    expect((await req("/api/teacher/session", { method: "POST", body: JSON.stringify({ lessonId: "l1" }) })).status).toBe(401);
+    const cookie = await newSession();
+    expect((await post(cookie, "/api/teacher/session", { lessonId: LESSONS[3].id })).status).toBe(403);
+  });
+
+  it("enforces a daily limit per user", async () => {
+    env = { ...env, ELEVENLABS_API_KEY: "k", ELEVENLABS_AGENT_ID: "a", FETCH: fakeFetch([]) };
+    const cookie = await newSession();
+    for (let i = 0; i < TEACHER_SESSIONS_PER_DAY; i++) {
+      expect((await post(cookie, "/api/teacher/session", { lessonId: "l1" })).status).toBe(200);
+    }
+    expect((await post(cookie, "/api/teacher/session", { lessonId: "l1" })).status).toBe(429);
+  });
+});
+
+describe("profile", () => {
+  it("validates and updates the name", async () => {
+    const cookie = await newSession();
+    const ok = await req("/api/me", { method: "PATCH", cookie, body: JSON.stringify({ name: "Ali" }) });
+    expect(((await ok.json()) as any).user.name).toBe("Ali");
+    expect((await req("/api/me", { method: "PATCH", cookie, body: JSON.stringify({ name: "<script>" }) })).status).toBe(400);
+    expect((await req("/api/me", { method: "PATCH", cookie, body: JSON.stringify({ name: "x".repeat(31) }) })).status).toBe(400);
+  });
+
+  it("deletes all user data", async () => {
+    const cookie = await newSession();
+    await submitLesson(cookie, 0);
+    expect((await req("/api/me", { method: "DELETE", cookie })).status).toBe(200);
+    const raw = (env.DB as any).raw;
+    expect(raw.prepare("SELECT COUNT(*) n FROM users").get().n).toBe(0);
+    expect(raw.prepare("SELECT COUNT(*) n FROM progress").get().n).toBe(0);
+    expect(raw.prepare("SELECT COUNT(*) n FROM sessions").get().n).toBe(0);
+    expect((await req("/api/me", { cookie })).status).toBe(401);
+  });
+});

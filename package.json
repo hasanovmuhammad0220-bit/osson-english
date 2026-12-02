@@ -1,0 +1,39 @@
+{
+  "name": "osson-english",
+  "version": "1.0.0",
+  "description": "Osson English: ingliz tilini noldan o'zbek tilida o'rgatadigan veb-ilova",
+  "scripts": {
+    "dev": "node tools/copy-vendor.mjs && vite",
+    "dev:api": "wrangler dev",
+    "build": "node tools/copy-vendor.mjs && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "db:migrate:local": "wrangler d1 migrations apply osson-db --local",
+    "preview": "npm run build && wrangler dev",
+    "vendor": "node tools/copy-vendor.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@elevenlabs/client": "^1.38.0",
+    "hono": "^4.13.23",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@alexanderolsen/libsamplerate-js": "^2.1.2",
+    "@cloudflare/workers-types": "^4.20260702.1",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.7.0",
+    "better-sqlite3": "^11.10.0",
+    "typescript": "^5.9.3",
+    "vite": "^5.4.21",
+    "vitest": "^2.1.9",
+    "wrangler": "^3.114.17"
+  },
+  "private": true,
+  "type": "module"
+}

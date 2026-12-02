@@ -1,0 +1,179 @@
+import { useCallback, useEffect, useState } from "react";
+import { ApiError, api, errorText, type PublicUser, type UnitSummary } from "./api";
+import { CoursePath } from "./components/CoursePath";
+import { LessonPlayer } from "./components/LessonPlayer";
+import { Profile } from "./components/Profile";
+import { HomeworkView } from "./components/HomeworkView";
+import { AuthScreen } from "./components/AuthScreen";
+import { Alphabet } from "./components/Alphabet";
+
+type Route =
+  | { name: "home" }
+  | { name: "lesson"; id: string }
+  | { name: "homework"; id: string }
+  | { name: "profile" }
+  | { name: "alphabet" }
+  | { name: "login"; error: string | null };
+
+function parseHash(): Route {
+  const h = window.location.hash.replace(/^#\/?/, "");
+  const m = /^lesson\/([a-z0-9]{1,10})$/.exec(h);
+  if (m) return { name: "lesson", id: m[1] };
+  const hw = /^homework\/([a-z0-9]{1,10})$/.exec(h);
+  if (hw) return { name: "homework", id: hw[1] };
+  if (h === "profile") return { name: "profile" };
+  if (h === "alphabet") return { name: "alphabet" };
+  const lg = /^login(?:\?error=([a-z_]{1,30}))?$/.exec(h);
+  if (lg) return { name: "login", error: lg[1] ?? null };
+  return { name: "home" };
+}
+
+export function navigate(path: string) {
+  window.location.hash = `#/${path}`;
+}
+
+export function App() {
+  const [route, setRoute] = useState<Route>(parseHash);
+  const [units, setUnits] = useState<UnitSummary[] | null>(null);
+  const [user, setUser] = useState<PublicUser | null>(null);
+  const [auth, setAuth] = useState<"loading" | "out" | "in">("loading");
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onHash = () => setRoute(parseHash());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    try {
+      const data = await api.course();
+      setUnits(data.units);
+      setUser(data.user);
+      setError(null);
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    api.me()
+      .then((r) => { setUser(r.user); setAuth("in"); })
+      .catch((e) => {
+        if (e instanceof ApiError && e.status === 401) setAuth("out");
+        else { setError(errorText(e)); setAuth("out"); }
+      });
+  }, []);
+
+  useEffect(() => {
+    if (auth === "in" && route.name === "home") refresh();
+  }, [auth, route, refresh]);
+
+  if (auth === "loading") return <p className="muted center">Yuklanmoqda...</p>;
+
+  if (auth === "out") {
+    return (
+      <AuthScreen
+        oauthError={route.name === "login" ? route.error : null}
+        onSignedIn={(u) => { setUser(u); setAuth("in"); navigate(""); }}
+      />
+    );
+  }
+
+  if (route.name === "login") {
+    navigate("");
+    return null;
+  }
+
+  const logout = async () => {
+    await api.logout().catch(() => undefined);
+    setUser(null);
+    setUnits(null);
+    setAuth("out");
+    navigate("");
+  };
+
+  if (route.name === "lesson") {
+    return (
+      <LessonPlayer
+        key={route.id}
+        lessonId={route.id}
+        onExit={() => navigate("")}
+        onUserUpdate={setUser}
+      />
+    );
+  }
+
+  if (route.name === "homework") {
+    return <HomeworkView key={route.id} lessonId={route.id} onExit={() => navigate("")} onUserUpdate={setUser} />;
+  }
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <a className="brand" href="#/">
+          <span className="brand-mark" aria-hidden="true">O</span>
+          Osson English
+        </a>
+        <div className="stats" aria-label="Statistika">
+          <span className="stat" title="Kunlik seriya">
+            <FlameIcon /> {user?.streak ?? 0}
+          </span>
+          <span className="stat" title="Tajriba ballari">
+            <StarIcon /> {user?.xp ?? 0} XP
+          </span>
+          <a className="stat stat-link" href="#/profile" aria-label="Profil">
+            <UserIcon />
+          </a>
+        </div>
+      </header>
+
+      <main className="content">
+        {error && (
+          <div className="alert" role="alert">
+            {error} <button className="link" onClick={refresh}>Qayta urinish</button>
+          </div>
+        )}
+        {route.name === "alphabet" ? (
+          <section className="card">
+            <p className="eyebrow">Alifbo</p>
+            <h1>Ingliz alifbosi: 26 harf</h1>
+            <Alphabet />
+            <p><a href="#/">&larr; Darslarga qaytish</a></p>
+          </section>
+        ) : route.name === "profile" ? (
+          <Profile user={user} onUserUpdate={setUser} onLogout={logout} />
+        ) : units ? (
+          <CoursePath units={units} userName={user?.name ?? ""} />
+        ) : (
+          !error && <p className="muted center">Yuklanmoqda...</p>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function FlameIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="currentColor" d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-6 1-9.5z" />
+    </svg>
+  );
+}
+
+function StarIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="currentColor" d="m12 2 3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z" />
+    </svg>
+  );
+}
+
+function UserIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="8" r="4" fill="currentColor" />
+      <path fill="currentColor" d="M4 21a8 8 0 0 1 16 0z" />
+    </svg>
+  );
+}

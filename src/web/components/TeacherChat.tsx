@@ -1,0 +1,170 @@
+import { useEffect, useRef, useState } from "react";
+import { api, errorText } from "../api";
+
+interface Msg {
+  role: "user" | "teacher";
+  text: string;
+}
+
+type Status = "idle" | "connecting" | "ready" | "error" | "ended";
+
+/** ElevenLabs SDK faqat ustoz ochilganda yuklanadi (asosiy sahifa yengil qoladi). */
+type TextConv = { sendUserMessage(t: string): void; endSession(): Promise<void> };
+type Mode = "text" | "voice";
+
+/** Ovoz worklet'lari o'z domenimizdan (qattiq CSP uchun), tools/copy-vendor.mjs ko'chiradi. */
+const WORKLETS = {
+  workletPaths: {
+    rawAudioProcessor: "/vendor/elevenlabs/raw-audio-processor.js",
+    audioConcatProcessor: "/vendor/elevenlabs/audio-concat-processor.js",
+  },
+  libsampleratePath: "/vendor/elevenlabs/libsamplerate.worklet.js",
+};
+
+/**
+ * AI ustoz bilan matnli chat. Ulanish serverdan olingan bir martalik signed URL orqali:
+ * ElevenLabs API kaliti brauzerga hech qachon tushmaydi.
+ */
+export function TeacherChat({ lessonId, onClose, starter }: { lessonId: string; onClose: () => void; starter?: string }) {
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [status, setStatus] = useState<Status>("idle");
+  const [error, setError] = useState<string | null>(null);
+  const [input, setInput] = useState("");
+  const [waiting, setWaiting] = useState(false);
+  const [mode, setMode] = useState<Mode>("voice");
+  const [speaking, setSpeaking] = useState(false);
+  const conv = useRef<TextConv | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const pendingStarter = useRef(starter);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setStatus("connecting");
+      try {
+        const session = await api.teacherSession(lessonId);
+        const { Conversation } = await import("@elevenlabs/client");
+        const voice = mode === "voice";
+        const c = await Conversation.startSession({
+          signedUrl: session.signedUrl,
+          ...(voice
+            ? { ...WORKLETS, onModeChange: ({ mode: m }: { mode: string }) => setSpeaking(m === "speaking") }
+            : { textOnly: true, overrides: { conversation: { textOnly: true } } }),
+          dynamicVariables: session.dynamicVariables,
+          onMessage: ({ message, role }) => {
+            if (!message) return;
+            setMsgs((m) => [...m, { role: role === "user" ? "user" : "teacher", text: message }]);
+            if (role !== "user") setWaiting(false);
+          },
+          onError: () => setError("Ustoz bilan aloqa uzildi."),
+          onDisconnect: () => setStatus((s) => (s === "error" ? s : "ended")),
+        });
+        if (cancelled) {
+          await c.endSession();
+          return;
+        }
+        conv.current = c as unknown as TextConv;
+        setStatus("ready");
+        if (pendingStarter.current) {
+          send(pendingStarter.current);
+          pendingStarter.current = undefined;
+        }
+      } catch (e) {
+        if (cancelled) return;
+        setStatus("error");
+        const denied = e instanceof DOMException && (e.name === "NotAllowedError" || e.name === "NotFoundError");
+        setError(denied
+          ? "Mikrofonga ruxsat berilmadi. Ruxsat bering yoki \"Yozish\" rejimiga o'ting."
+          : errorText(e));
+      }
+    })();
+    return () => {
+      cancelled = true;
+      conv.current?.endSession().catch(() => undefined);
+      conv.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lessonId, mode]);
+
+  function switchMode(next: Mode) {
+    if (next === mode) return;
+    conv.current?.endSession().catch(() => undefined);
+    conv.current = null;
+    setError(null);
+    setSpeaking(false);
+    setWaiting(false);
+    setStatus("idle");
+    setMode(next);
+  }
+
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
+  }, [msgs, waiting]);
+
+  function send(text: string) {
+    const t = text.trim().slice(0, 500);
+    if (!t || !conv.current) return;
+    setMsgs((m) => [...m, { role: "user", text: t }]);
+    setWaiting(true);
+    conv.current.sendUserMessage(t);
+  }
+
+  return (
+    <div className="teacher-backdrop" role="dialog" aria-modal="true" aria-label="Ustoz bilan chat">
+      <div className="teacher">
+        <header className="teacher-head">
+          <span className="teacher-avatar" aria-hidden="true">U</span>
+          <div>
+            <strong>Ustoz</strong>
+            <span className="muted small">
+              {status === "connecting" ? "Ulanmoqda..."
+                : status === "ready" ? (mode === "voice" ? (speaking ? "Gapirmoqda..." : "Tinglayapti, gapiring") : "Onlayn")
+                : status === "ended" ? "Suhbat tugadi" : ""}
+            </span>
+          </div>
+          <button className="icon-btn" onClick={onClose} aria-label="Yopish">&times;</button>
+        </header>
+        <div className="tabs teacher-modes" role="tablist" aria-label="Suhbat turi">
+          <button role="tab" aria-selected={mode === "voice"} className={mode === "voice" ? "active" : ""} onClick={() => switchMode("voice")}>
+            Ovoz bilan
+          </button>
+          <button role="tab" aria-selected={mode === "text"} className={mode === "text" ? "active" : ""} onClick={() => switchMode("text")}>
+            Yozish
+          </button>
+        </div>
+        {mode === "voice" && status === "ready" && (
+          <div className={`voice-orb ${speaking ? "speaking" : "listening"}`} aria-hidden="true" />
+        )}
+
+        <div className="teacher-list" ref={listRef} aria-live="polite">
+          {msgs.length === 0 && status === "connecting" && <p className="muted small center">Ustoz ulanmoqda...</p>}
+          {msgs.map((m, i) => (
+            <div key={i} className={`bubble ${m.role}`}>{m.text}</div>
+          ))}
+          {waiting && <div className="bubble teacher typing">yozmoqda...</div>}
+          {error && <div className="alert" role="alert">{error}</div>}
+        </div>
+
+        <form
+          className="teacher-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send(input);
+            setInput("");
+          }}
+        >
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder={mode === "voice" ? "Gapiring yoki shu yerga yozing..." : "Savolingizni yozing..."}
+            maxLength={500}
+            disabled={status !== "ready"}
+            aria-label="Savol"
+          />
+          <button className="btn btn-primary" type="submit" disabled={status !== "ready" || !input.trim()}>Yuborish</button>
+        </form>
+        <p className="muted tiny center">Ustoz o'zbek tilida tushuntiradi. U sun'iy intellekt, shaxsiy ma'lumot aytmang.</p>
+      </div>
+    </div>
+  );
+}

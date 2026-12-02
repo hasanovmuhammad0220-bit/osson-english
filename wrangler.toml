@@ -1,0 +1,21 @@
+name = "osson-english"
+main = "src/worker/index.ts"
+compatibility_date = "2024-11-01"
+
+# Frontend (vite build) is served as static assets; /api/* goes to the Worker.
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "osson-db"
+# Replace with the real id from `wrangler d1 create osson-db` before deploying.
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[vars]
+# Agent ID ochiq ma'lumot. API kalitni esa faqat secret sifatida qo'ying:
+#   npx wrangler secret put ELEVENLABS_API_KEY
+ELEVENLABS_AGENT_ID = "agent_2601m8v0ykxhepkr31k4syw38f61"

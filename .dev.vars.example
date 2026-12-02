@@ -1,0 +1,12 @@
+# Lokal ishga tushirish uchun shu faylni .dev.vars deb nusxalang va kalitni qo'ying.
+# .dev.vars Git'ga kirmaydi.
+ELEVENLABS_API_KEY=your-elevenlabs-api-key-here
+# Ixtiyoriy: Google va Apple bilan kirish (bo'sh qolsa tugmalar o'chiq turadi).
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+APPLE_CLIENT_ID=
+APPLE_TEAM_ID=
+APPLE_KEY_ID=
+APPLE_PRIVATE_KEY=
+# Lokal sinov uchun email + parol bilan kirishni yoqish:
+PASSWORD_LOGIN=on

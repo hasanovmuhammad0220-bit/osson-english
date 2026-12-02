@@ -1,0 +1,137 @@
+import type { Exercise, Lesson, Word } from "../content/types";
+
+export type PublicLesson = Omit<Lesson, "homework">;
+/** Uyga vazifa mashqlari javobsiz keladi. */
+export type PublicExercise = Exercise extends infer E ? (E extends Exercise ? Omit<E, "answer" | "accept"> : never) : never;
+
+export interface HomeworkData {
+  lessonId: string;
+  title: string;
+  homework: { memorize: Word[]; exercises: PublicExercise[] };
+}
+
+export interface PublicUser {
+  name: string;
+  xp: number;
+  streak: number;
+  lastActiveDay: string | null;
+  email: string | null;
+  hasPassword: boolean;
+  google: boolean;
+  apple: boolean;
+}
+
+export interface Providers {
+  google: boolean;
+  apple: boolean;
+  password: boolean;
+}
+
+export interface LessonSummary {
+  id: string;
+  title: string;
+  goal: string;
+  unlocked: boolean;
+  completed: boolean;
+  bestScore: number | null;
+  total: number;
+  homeworkDone: boolean;
+  homeworkBest: number | null;
+  homeworkTotal: number;
+}
+
+export interface UnitSummary {
+  id: string;
+  title: string;
+  description: string;
+  lessons: LessonSummary[];
+}
+
+export interface SubmitResult {
+  score: number;
+  total: number;
+  passed: boolean;
+  xpGained: number;
+  results: Record<string, { correct: boolean; answer: string }>;
+  user: PublicUser;
+  homeworkUnlocked?: boolean;
+  nextLessonId?: string | null;
+}
+
+export interface TeacherSession {
+  signedUrl: string;
+  dynamicVariables: Record<string, string>;
+  remainingToday: number;
+}
+
+export class ApiError extends Error {
+  constructor(public status: number, public code: string) {
+    super(code);
+  }
+}
+
+async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    credentials: "same-origin",
+    ...init,
+    headers: init.body ? { "Content-Type": "application/json" } : undefined,
+  });
+  const data: any = await res.json().catch(() => ({}));
+  if (!res.ok) throw new ApiError(res.status, data.error ?? "unknown");
+  return data as T;
+}
+
+export const api = {
+  me: () => call<{ user: PublicUser }>("/me"),
+  providers: () => call<Providers>("/auth/providers"),
+  register: (email: string, password: string, name: string) =>
+    call<{ user: PublicUser }>("/auth/register", { method: "POST", body: JSON.stringify({ email, password, name }) }),
+  login: (email: string, password: string) =>
+    call<{ user: PublicUser }>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
+  logout: () => call<{ ok: boolean }>("/auth/logout", { method: "POST" }),
+  course: () => call<{ units: UnitSummary[]; user: PublicUser | null }>("/course"),
+  lesson: (id: string) => call<{ lesson: PublicLesson }>(`/lessons/${encodeURIComponent(id)}`),
+  homework: (id: string) => call<HomeworkData>(`/lessons/${encodeURIComponent(id)}/homework`),
+  submitHomework: (id: string, answers: Record<string, string>) =>
+    call<SubmitResult>(`/lessons/${encodeURIComponent(id)}/homework/submit`, {
+      method: "POST",
+      body: JSON.stringify({ answers }),
+    }),
+  teacherSession: (lessonId: string) =>
+    call<TeacherSession>("/teacher/session", { method: "POST", body: JSON.stringify({ lessonId }) }),
+  submit: (id: string, answers: Record<string, string>) =>
+    call<SubmitResult>(`/lessons/${encodeURIComponent(id)}/submit`, {
+      method: "POST",
+      body: JSON.stringify({ answers }),
+    }),
+  setName: (name: string) =>
+    call<{ user: PublicUser }>("/me", { method: "PATCH", body: JSON.stringify({ name }) }),
+  deleteMe: () => call<{ ok: boolean }>("/me", { method: "DELETE" }),
+};
+
+export function errorText(e: unknown): string {
+  if (e instanceof ApiError) {
+    if (e.status === 429) return "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring.";
+    if (e.code === "locked") return "Bu dars hali yopiq. Avval oldingi dars va uyga vazifani tugating.";
+    if (e.code === "lesson_not_passed") return "Uyga vazifa dars tugagandan keyin ochiladi.";
+    if (e.code === "teacher_unavailable") return "Ustoz hozircha ulanmagan. Birozdan keyin urinib ko'ring.";
+    if (e.code === "teacher_daily_limit") return "Bugungi ustoz suhbatlari limiti tugadi. Ertaga davom etamiz!";
+    if (e.code === "invalid_credentials") return "Email yoki parol noto'g'ri.";
+    if (e.code === "invalid_email") return "Email manzilini to'g'ri yozing, masalan: ism@gmail.com";
+    if (e.code === "weak_password") return "Parol kamida 8 ta belgidan iborat bo'lishi kerak.";
+    if (e.code === "email_taken") return "Bu email bilan akkaunt bor. \"Kirish\" bo'limidan kiring.";
+    if (e.code === "invalid_name") return "Ism 30 belgidan oshmasin va < > belgilarisiz bo'lsin.";
+    if (e.status === 401) return "Kirish muddati tugadi. Qaytadan kiring.";
+  }
+  return "Internet aloqasini tekshirib, qayta urinib ko'ring.";
+}
+
+/** Google/Apple orqali kirishda qaytgan xato kodlari. */
+export function oauthErrorText(code: string): string {
+  switch (code) {
+    case "email_exists": return "Bu email boshqa usul bilan ro'yxatdan o'tgan.";
+    case "provider_disabled": return "Bu kirish usuli hali sozlanmagan.";
+    case "oauth_state": return "Kirish muddati o'tib ketdi. Qaytadan urinib ko'ring.";
+    default: return "Kirish amalga oshmadi. Qaytadan urinib ko'ring.";
+  }
+}
