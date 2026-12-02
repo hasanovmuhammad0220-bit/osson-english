@@ -533,6 +533,20 @@ describe("yozma ustoz (Gemini)", () => {
     expect(((await bad.json()) as any).error).toBe("chat_key_invalid");
   });
 
+  it("falls back to the next model when one is not found (404)", async () => {
+    const urls: string[] = [];
+    env = { ...env, GEMINI_API_KEY: "g", FETCH: (async (url: string) => {
+      urls.push(url);
+      if (urls.length === 1) return new Response("{}", { status: 404 });
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "Javob" }] } }] }));
+    }) as unknown as typeof fetch };
+    const vip = await vipSession();
+    const res = await post(vip, "/api/teacher/chat", { lessonId: "l1", messages: [{ role: "user", text: "hi" }] });
+    expect(res.status).toBe(200);
+    expect(urls[0]).toContain("gemini-3.8-flash");
+    expect(urls[1]).toContain("gemini-3.6-flash");
+  });
+
   it("says when the Gemini key is missing", async () => {
     const vip = await vipSession();
     const res = await post(vip, "/api/teacher/chat", { lessonId: "l1", messages: [{ role: "user", text: "hi" }] });

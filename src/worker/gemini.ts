@@ -5,7 +5,8 @@
 import type { Lesson } from "../content/types";
 import { teacherContext } from "../content/course";
 
-export const GEMINI_DEFAULT_MODEL = "gemini-2.5-flash";
+/** Birinchisi ishlamasa (404: model topilmadi), keyingisi sinaladi. */
+export const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-flash-latest"];
 const GEMINI_TIMEOUT_MS = 20_000;
 export const CHAT_MAX_TURNS = 20;
 export const CHAT_MAX_CHARS = 500;
@@ -58,29 +59,37 @@ export type GeminiResult = { reply: string } | { error: "unavailable" | "key_inv
 
 export async function askGemini(env: GeminiEnv, lesson: Lesson, turns: ChatTurn[]): Promise<GeminiResult> {
   if (!env.GEMINI_API_KEY?.trim()) return { error: "unavailable", upstream: "kalit_yoq" };
-  const model = (env.GEMINI_MODEL?.trim() || GEMINI_DEFAULT_MODEL).replace(/[^a-z0-9.\-]/gi, "");
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const custom = env.GEMINI_MODEL?.trim().replace(/[^a-z0-9.\-]/gi, "");
+  const models = custom ? [custom, ...GEMINI_MODELS.filter((m) => m !== custom)] : GEMINI_MODELS;
   // Gemini suhbatni "user" xabari bilan boshlashni kutadi.
   while (turns.length && turns[0].role !== "user") turns = turns.slice(1);
   const body = {
     systemInstruction: { parts: [{ text: systemPrompt(lesson) }] },
     contents: turns.map((t) => ({ role: t.role === "user" ? "user" : "model", parts: [{ text: t.text }] })),
-    generationConfig: { temperature: 0.6, maxOutputTokens: 700 },
+    // Fikrlash past darajada: tez va arzon javob, tokenlar javobning o'ziga qoladi.
+    generationConfig: { temperature: 0.6, maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: "low" } },
   };
-  let res: Response;
-  try {
-    res = await (env.FETCH ?? fetch)(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY.trim() },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
-    });
-  } catch (e) {
-    return { error: "unavailable", upstream: e instanceof Error && e.name === "TimeoutError" ? "timeout" : "network" };
+  let res: Response | null = null;
+  for (const model of models) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+    try {
+      res = await (env.FETCH ?? fetch)(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY.trim() },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+      });
+    } catch (e) {
+      return { error: "unavailable", upstream: e instanceof Error && e.name === "TimeoutError" ? "timeout" : "network" };
+    }
+    if (res.status !== 404) break;
+    console.error("gemini model not found", model);
   }
+  if (!res) return { error: "unavailable" };
   if (!res.ok) {
-    console.error("gemini failed", res.status);
-    if (res.status === 400 || res.status === 401 || res.status === 403) return { error: "key_invalid", upstream: res.status };
+    const detail = (await res.text().catch(() => "")).slice(0, 2000);
+    console.error("gemini failed", res.status, detail.slice(0, 300));
+    if (res.status === 401 || res.status === 403 || /API_KEY|api key/i.test(detail)) return { error: "key_invalid", upstream: res.status };
     if (res.status === 429) return { error: "busy", upstream: 429 };
     return { error: "unavailable", upstream: res.status };
   }
