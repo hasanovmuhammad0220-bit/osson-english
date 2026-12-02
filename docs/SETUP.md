@@ -34,6 +34,7 @@ Hammasi bitta joyga: Cloudflare Worker secret'lari. Har bir buyruq kalitni so'ra
 | ElevenLabs | `npx wrangler secret put ELEVENLABS_API_KEY` | elevenlabs.io > Developers > API Keys > Create. Ruxsat: faqat "Conversational AI" (Agents) |
 | Google Client ID | `npx wrangler secret put GOOGLE_CLIENT_ID` | 4-bo'limga qarang |
 | Google Client Secret | `npx wrangler secret put GOOGLE_CLIENT_SECRET` | 4-bo'limga qarang |
+| Gemini (yozma ustoz) | `npx wrangler secret put GEMINI_API_KEY` | aistudio.google.com > Get API key > Create API key |
 
 `ELEVENLABS_AGENT_ID` maxfiy emas, u `wrangler.toml` ichida allaqachon yozilgan.
 Secret qo'yilgandan keyin qayta deploy shart emas, u darhol ishlaydi.
@@ -63,3 +64,14 @@ Secret qo'yilgandan keyin qayta deploy shart emas, u darhol ishlaydi.
 npm run db:migrate:local
 npm run preview
 ```
+
+## VIP (ustoz bilan savol-javob)
+
+Ustoz (ovozli ElevenLabs va yozma Gemini) faqat VIP foydalanuvchilarga ochiq. To'lov tizimi ulanmaguncha VIP qo'lda beriladi
+(Cloudflare > D1 > osson-db > Console):
+
+```sql
+UPDATE users SET vip_until = '2027-01-31T00:00:00Z' WHERE email = 'talaba@gmail.com';
+```
+
+VIP'ni olib tashlash: `UPDATE users SET vip_until = NULL WHERE email = '...';`

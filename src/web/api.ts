@@ -19,6 +19,8 @@ export interface PublicUser {
   hasPassword: boolean;
   google: boolean;
   apple: boolean;
+  vip: boolean;
+  vipUntil: string | null;
 }
 
 export interface Providers {
@@ -97,6 +99,8 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ answers }),
     }),
+  teacherChat: (lessonId: string, messages: { role: "user" | "teacher"; text: string }[]) =>
+    call<{ reply: string }>("/teacher/chat", { method: "POST", body: JSON.stringify({ lessonId, messages }) }),
   teacherSession: (lessonId: string) =>
     call<TeacherSession>("/teacher/session", { method: "POST", body: JSON.stringify({ lessonId }) }),
   submit: (id: string, answers: Record<string, string>) =>
@@ -115,6 +119,12 @@ export function errorText(e: unknown): string {
     if (e.code === "locked") return "Bu dars hali yopiq. Avval oldingi dars va uyga vazifani tugating.";
     if (e.code === "lesson_not_passed") return "Uyga vazifa dars tugagandan keyin ochiladi.";
     if (e.code === "teacher_unavailable") return `Ustoz hozircha ulanmagan (sabab: ${e.detail ?? (e.status === 503 ? "kalit yo'q" : e.status)}). Birozdan keyin urinib ko'ring.`;
+    if (e.code === "vip_required") return "Ustoz bilan savol-javob faqat VIP foydalanuvchilar uchun.";
+    if (e.code === "chat_unavailable") return `Ustoz hozir javob bera olmadi (sabab: ${e.detail ?? e.status}). Birozdan keyin urinib ko'ring.`;
+    if (e.code === "chat_key_invalid") return `Yozma ustoz ulanmadi: Gemini kaliti noto'g'ri (${e.detail ?? e.status}).`;
+    if (e.code === "chat_busy") return "Ustoz hozir band (Gemini limiti). Bir daqiqadan keyin qayta yozing.";
+    if (e.code === "chat_blocked") return "Bu savolga javob berib bo'lmaydi. Savolni boshqacha yozib ko'ring.";
+    if (e.code === "teacher_chat_limit") return "Bir soatlik xabar limiti tugadi. Birozdan keyin davom eting.";
     if (e.code === "teacher_key_invalid") return "Ustoz ulanmadi: ElevenLabs kaliti noto'g'ri (401). Kalitni Cloudflare'da qayta qo'ying.";
     if (e.code === "teacher_key_permission") return "Ustoz ulanmadi: ElevenLabs kalitida \"ElevenLabs Agents\" ruxsati yo'q (403).";
     if (e.code === "teacher_agent_missing") return "Ustoz ulanmadi: kalit boshqa ElevenLabs akkauntiga tegishli, ustoz topilmadi (404).";

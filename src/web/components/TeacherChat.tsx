@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, errorText } from "../api";
+import { ApiError, api, errorText } from "../api";
 
 interface Msg {
   role: "user" | "teacher";
@@ -33,12 +33,23 @@ export function TeacherChat({ lessonId, onClose, starter }: { lessonId: string; 
   const [waiting, setWaiting] = useState(false);
   const [mode, setMode] = useState<Mode>("voice");
   const [speaking, setSpeaking] = useState(false);
+  const [vipNeeded, setVipNeeded] = useState(false);
   const conv = useRef<TextConv | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const pendingStarter = useRef(starter);
 
   useEffect(() => {
     let cancelled = false;
+    if (mode === "text") {
+      // Yozma rejim: har bir savol serverga (Gemini) yuboriladi, doimiy ulanish kerak emas.
+      setStatus("ready");
+      if (pendingStarter.current) {
+        const first = pendingStarter.current;
+        pendingStarter.current = undefined;
+        queueMicrotask(() => send(first));
+      }
+      return () => { cancelled = true; };
+    }
     (async () => {
       setStatus("connecting");
       try {
@@ -71,6 +82,11 @@ export function TeacherChat({ lessonId, onClose, starter }: { lessonId: string; 
         }
       } catch (e) {
         if (cancelled) return;
+        if (e instanceof ApiError && e.code === "vip_required") {
+          setVipNeeded(true);
+          setStatus("idle");
+          return;
+        }
         setStatus("error");
         const denied = e instanceof DOMException && (e.name === "NotAllowedError" || e.name === "NotFoundError");
         setError(denied
@@ -101,9 +117,31 @@ export function TeacherChat({ lessonId, onClose, starter }: { lessonId: string; 
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
   }, [msgs, waiting]);
 
-  function send(text: string) {
+  const history = useRef<Msg[]>([]);
+  useEffect(() => { history.current = msgs; }, [msgs]);
+
+  async function send(text: string) {
     const t = text.trim().slice(0, 500);
-    if (!t || !conv.current) return;
+    if (!t) return;
+    if (mode === "text") {
+      if (waiting) return;
+      const next: Msg[] = [...history.current, { role: "user", text: t }];
+      history.current = next;
+      setMsgs(next);
+      setWaiting(true);
+      setError(null);
+      try {
+        const { reply } = await api.teacherChat(lessonId, next.slice(-20));
+        setMsgs((m) => [...m, { role: "teacher", text: reply }]);
+      } catch (e) {
+        if (e instanceof ApiError && e.code === "vip_required") setVipNeeded(true);
+        else setError(errorText(e));
+      } finally {
+        setWaiting(false);
+      }
+      return;
+    }
+    if (!conv.current) return;
     setMsgs((m) => [...m, { role: "user", text: t }]);
     setWaiting(true);
     conv.current.sendUserMessage(t);
@@ -117,7 +155,7 @@ export function TeacherChat({ lessonId, onClose, starter }: { lessonId: string; 
           <div>
             <strong>Ustoz</strong>
             <span className="muted small">
-              {status === "connecting" ? "Ulanmoqda..."
+              {vipNeeded ? "Faqat VIP" : status === "connecting" ? "Ulanmoqda..."
                 : status === "ready" ? (mode === "voice" ? (speaking ? "Gapirmoqda..." : "Tinglayapti, gapiring") : "Onlayn")
                 : status === "ended" ? "Suhbat tugadi" : ""}
             </span>
@@ -136,6 +174,15 @@ export function TeacherChat({ lessonId, onClose, starter }: { lessonId: string; 
           <div className={`voice-orb ${speaking ? "speaking" : "listening"}`} aria-hidden="true" />
         )}
 
+        {vipNeeded ? (
+          <div className="vip-card">
+            <span className="vip-badge">VIP</span>
+            <h2>Ustoz bilan savol-javob VIP uchun</h2>
+            <p>VIP foydalanuvchilar ustozdan ovoz bilan yoki yozib istalgan savolni so'rashi mumkin: grammatika, talaffuz, uy vazifasi bo'yicha yordam.</p>
+            <p className="muted small">VIP olish tez orada saytda ochiladi. Hozircha darslar, alifbo va uy vazifalari hammaga bepul.</p>
+            <button className="btn btn-primary btn-block" onClick={onClose}>Darsga qaytish</button>
+          </div>
+        ) : (<>
         <div className="teacher-list" ref={listRef} aria-live="polite">
           {msgs.length === 0 && status === "connecting" && <p className="muted small center">Ustoz ulanmoqda...</p>}
           {msgs.map((m, i) => (
@@ -163,6 +210,7 @@ export function TeacherChat({ lessonId, onClose, starter }: { lessonId: string; 
           />
           <button className="btn btn-primary" type="submit" disabled={status !== "ready" || !input.trim()}>Yuborish</button>
         </form>
+        </>)}
         <p className="muted tiny center">Ustoz o'zbek tilida tushuntiradi. U sun'iy intellekt, shaxsiy ma'lumot aytmang.</p>
       </div>
     </div>

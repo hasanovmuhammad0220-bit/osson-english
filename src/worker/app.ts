@@ -11,8 +11,9 @@ import {
   newId, newToken, previousDay, sha256, tashkentDay,
 } from "./security";
 import { type TtsEnv, getAudio } from "./tts";
+import { type GeminiEnv, askGemini, cleanHistory } from "./gemini";
 
-export interface Env extends OAuthEnv, TtsEnv {
+export interface Env extends OAuthEnv, TtsEnv, GeminiEnv {
   /** "on" bo'lsa email + parol bilan kirish yoqiladi. Hozircha faqat Google (egasining qarori). */
   PASSWORD_LOGIN?: string;
   /** "on" bo'lsa va Apple kalitlari bo'lsa Apple ID bilan kirish yoqiladi. */
@@ -36,9 +37,10 @@ interface UserRow {
   has_password: number;
   google_sub: string | null;
   apple_sub: string | null;
+  vip_until: string | null;
 }
 
-const USER_COLS = "u.id, u.name, u.xp, u.streak, u.last_active_day, u.email, u.password_hash IS NOT NULL AS has_password, u.google_sub, u.apple_sub";
+const USER_COLS = "u.id, u.name, u.xp, u.streak, u.last_active_day, u.email, u.password_hash IS NOT NULL AS has_password, u.google_sub, u.apple_sub, u.vip_until";
 
 interface ProgressRow {
   lesson_id: string;
@@ -143,10 +145,22 @@ async function hitRateLimit(db: D1Database, key: string, limit: number): Promise
   return (row?.count ?? 0) > limit;
 }
 
+export function isVip(u: Pick<UserRow, "vip_until">, now = Date.now()): boolean {
+  if (!u.vip_until) return false;
+  const t = Date.parse(u.vip_until);
+  return Number.isFinite(t) && t > now;
+}
+
+async function requireVip(c: Ctx, next: () => Promise<void>) {
+  if (!isVip(c.get("user"))) return c.json({ error: "vip_required" }, 403);
+  await next();
+}
+
 function publicUser(u: UserRow) {
   return {
     name: u.name, xp: u.xp, streak: u.streak, lastActiveDay: u.last_active_day,
     email: u.email, hasPassword: !!u.has_password, google: !!u.google_sub, apple: !!u.apple_sub,
+    vip: isVip(u), vipUntil: isVip(u) ? u.vip_until : null,
   };
 }
 
@@ -509,7 +523,25 @@ app.get("/tts", requireUser, async (c) => {
   return c.body(r.audio, 200, { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=2592000" });
 });
 
-app.post("/teacher/session", requireUser, async (c) => {
+// Yozma ustoz (Gemini). Har foydalanuvchiga soatiga cheklangan xabar.
+export const TEACHER_CHAT_PER_HOUR = 60;
+app.post("/teacher/chat", requireUser, requireVip, async (c) => {
+  const body = await c.req.json().catch(() => null);
+  const lessonId = typeof body?.lessonId === "string" ? body.lessonId : "";
+  const r = await loadOpenLesson(c, lessonId);
+  if ("error" in r) return r.error;
+  const turns = cleanHistory(body?.messages);
+  if (!turns) return c.json({ error: "bad_request" }, 400);
+  if (await hitRateLimit(c.env.DB, `chat:${c.get("user").id}`, TEACHER_CHAT_PER_HOUR)) {
+    return c.json({ error: "teacher_chat_limit" }, 429);
+  }
+  const res = await askGemini(c.env, r.lesson, turns);
+  if ("reply" in res) return c.json({ reply: res.reply });
+  const status = res.error === "busy" ? 429 : res.error === "blocked" ? 422 : 503;
+  return c.json({ error: `chat_${res.error}`, upstream: res.upstream }, status);
+});
+
+app.post("/teacher/session", requireUser, requireVip, async (c) => {
   if (!c.env.ELEVENLABS_API_KEY || !c.env.ELEVENLABS_AGENT_ID) {
     return c.json({ error: "teacher_unavailable", upstream: "kalit_yoq" }, 503);
   }

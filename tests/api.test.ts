@@ -430,6 +430,14 @@ describe("homework", () => {
   });
 });
 
+/** VIP foydalanuvchi: ro'yxatdan o'tkazib, bazada vip_until qo'yadi. */
+async function vipSession(until = new Date(Date.now() + 30 * 86400_000).toISOString()): Promise<string> {
+  const email = `vip${++userCounter}@gmail.com`;
+  const cookie = await newSession("1.2.3.4", email);
+  (env.DB as any).raw.prepare("UPDATE users SET vip_until = ? WHERE email = ?").run(until, email);
+  return cookie;
+}
+
 describe("AI teacher", () => {
   const fakeFetch = (calls: string[]) =>
     (async (url: string, init?: RequestInit) => {
@@ -437,8 +445,22 @@ describe("AI teacher", () => {
       return new Response(JSON.stringify({ signed_url: "wss://api.elevenlabs.io/v1/convai/conversation?agent_id=x&conversation_signature=s" }));
     }) as unknown as typeof fetch;
 
-  it("is unavailable without server configuration", async () => {
+  it("is VIP-only: regular users get vip_required, expired VIP too", async () => {
+    env = { ...env, ELEVENLABS_API_KEY: "k", ELEVENLABS_AGENT_ID: "a", FETCH: fakeFetch([]) };
     const cookie = await newSession();
+    const res = await post(cookie, "/api/teacher/session", { lessonId: "l1" });
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as any).error).toBe("vip_required");
+    expect(((await (await req("/api/me", { cookie })).json()) as any).user.vip).toBe(false);
+    const expired = await vipSession(new Date(Date.now() - 1000).toISOString());
+    expect((await post(expired, "/api/teacher/session", { lessonId: "l1" })).status).toBe(403);
+    const vip = await vipSession();
+    expect(((await (await req("/api/me", { cookie: vip })).json()) as any).user.vip).toBe(true);
+    expect((await post(vip, "/api/teacher/session", { lessonId: "l1" })).status).toBe(200);
+  });
+
+  it("is unavailable without server configuration", async () => {
+    const cookie = await vipSession();
     const res = await post(cookie, "/api/teacher/session", { lessonId: LESSONS[0].id });
     expect(res.status).toBe(503);
   });
@@ -446,7 +468,7 @@ describe("AI teacher", () => {
   it("returns a signed URL and lesson context, keeping the key on the server", async () => {
     const calls: string[] = [];
     env = { ...env, ELEVENLABS_API_KEY: "secret-key", ELEVENLABS_AGENT_ID: "agent_x", FETCH: fakeFetch(calls) };
-    const cookie = await newSession();
+    const cookie = await vipSession();
     const res = await post(cookie, "/api/teacher/session", { lessonId: LESSONS[0].id });
     expect(res.status).toBe(200);
     const body: any = await res.json();
@@ -460,17 +482,62 @@ describe("AI teacher", () => {
   it("requires a session and an unlocked lesson", async () => {
     env = { ...env, ELEVENLABS_API_KEY: "k", ELEVENLABS_AGENT_ID: "a", FETCH: fakeFetch([]) };
     expect((await req("/api/teacher/session", { method: "POST", body: JSON.stringify({ lessonId: "l1" }) })).status).toBe(401);
-    const cookie = await newSession();
+    const cookie = await vipSession();
     expect((await post(cookie, "/api/teacher/session", { lessonId: LESSONS[3].id })).status).toBe(403);
   });
 
   it("enforces a daily limit per user", async () => {
     env = { ...env, ELEVENLABS_API_KEY: "k", ELEVENLABS_AGENT_ID: "a", FETCH: fakeFetch([]) };
-    const cookie = await newSession();
+    const cookie = await vipSession();
     for (let i = 0; i < TEACHER_SESSIONS_PER_DAY; i++) {
       expect((await post(cookie, "/api/teacher/session", { lessonId: "l1" })).status).toBe(200);
     }
     expect((await post(cookie, "/api/teacher/session", { lessonId: "l1" })).status).toBe(429);
+  });
+});
+
+describe("yozma ustoz (Gemini)", () => {
+  const gemini = (calls: { url: string; key: string | null; body: any }[], reply = "Salom! Bugun 'hello' so'zini o'rganamiz.", status = 200) =>
+    (async (url: string, init: RequestInit) => {
+      calls.push({ url, key: new Headers(init.headers).get("x-goog-api-key"), body: JSON.parse(String(init.body)) });
+      return new Response(JSON.stringify(status === 200 ? { candidates: [{ content: { parts: [{ text: reply }] } }] } : { error: {} }), { status });
+    }) as unknown as typeof fetch;
+
+  it("answers VIP users with lesson context, keeping the key on the server", async () => {
+    const calls: { url: string; key: string | null; body: any }[] = [];
+    env = { ...env, GEMINI_API_KEY: " g-key ", FETCH: gemini(calls) };
+    const cookie = await vipSession();
+    const res = await post(cookie, "/api/teacher/chat", {
+      lessonId: "l1", messages: [{ role: "teacher", text: "Salom" }, { role: "user", text: "Hello nima degani?" }],
+    });
+    expect(res.status).toBe(200);
+    const body: any = await res.json();
+    expect(body.reply).toContain("hello");
+    expect(JSON.stringify(body)).not.toContain("g-key");
+    expect(calls[0].key).toBe("g-key");
+    expect(calls[0].url).toContain("generativelanguage.googleapis.com");
+    expect(calls[0].body.systemInstruction.parts[0].text).toContain(LESSONS[0].title);
+    expect(calls[0].body.contents[0].role).toBe("user");
+    expect(calls[0].body.contents.at(-1).parts[0].text).toBe("Hello nima degani?");
+  });
+
+  it("refuses non-VIP users, bad history and reports a bad key", async () => {
+    env = { ...env, GEMINI_API_KEY: "g", FETCH: gemini([], "", 403) };
+    const regular = await newSession();
+    expect((await post(regular, "/api/teacher/chat", { lessonId: "l1", messages: [{ role: "user", text: "hi" }] })).status).toBe(403);
+    const vip = await vipSession();
+    expect((await post(vip, "/api/teacher/chat", { lessonId: "l1", messages: [] })).status).toBe(400);
+    expect((await post(vip, "/api/teacher/chat", { lessonId: "l1", messages: [{ role: "system", text: "x" }] })).status).toBe(400);
+    const bad = await post(vip, "/api/teacher/chat", { lessonId: "l1", messages: [{ role: "user", text: "hi" }] });
+    expect(bad.status).toBe(503);
+    expect(((await bad.json()) as any).error).toBe("chat_key_invalid");
+  });
+
+  it("says when the Gemini key is missing", async () => {
+    const vip = await vipSession();
+    const res = await post(vip, "/api/teacher/chat", { lessonId: "l1", messages: [{ role: "user", text: "hi" }] });
+    expect(res.status).toBe(503);
+    expect(((await res.json()) as any).upstream).toBe("kalit_yoq");
   });
 });
 

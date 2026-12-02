@@ -41,7 +41,7 @@ class Stmt {
 export function createTestD1(): D1Database {
   const db = new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
-  for (const f of ["0001_init.sql", "0002_homework.sql", "0003_auth.sql"]) {
+  for (const f of ["0001_init.sql", "0002_homework.sql", "0003_auth.sql", "0004_vip.sql"]) {
     db.exec(readFileSync(new URL(`../migrations/${f}`, import.meta.url), "utf8"));
   }
   const d1 = {

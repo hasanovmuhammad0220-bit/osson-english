@@ -42,6 +42,10 @@ export function Profile({ user, onUserUpdate, onLogout }: {
         <dd>{user?.email ?? "ko'rsatilmagan (Apple ID)"}</dd>
         <dt>Kirish usuli</dt>
         <dd>{methods.join(", ") || "—"}</dd>
+        <dt>Tarif</dt>
+        <dd>{user?.vip
+          ? <><span className="vip-badge">VIP</span> {user.vipUntil ? `${new Date(user.vipUntil).toLocaleDateString("uz-UZ")} gacha` : ""}</>
+          : "Bepul (ustoz bilan savol-javob VIP uchun)"}</dd>
       </dl>
       <form onSubmit={save} className="form">
         <label htmlFor="name">Ismingiz (ixtiyoriy)</label>
