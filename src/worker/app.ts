@@ -511,7 +511,7 @@ app.get("/tts", requireUser, async (c) => {
 
 app.post("/teacher/session", requireUser, async (c) => {
   if (!c.env.ELEVENLABS_API_KEY || !c.env.ELEVENLABS_AGENT_ID) {
-    return c.json({ error: "teacher_unavailable" }, 503);
+    return c.json({ error: "teacher_unavailable", upstream: "kalit_yoq" }, 503);
   }
   const body = await c.req.json().catch(() => null);
   const lessonId = typeof body?.lessonId === "string" ? body.lessonId : "";
@@ -538,8 +538,9 @@ app.post("/teacher/session", requireUser, async (c) => {
       headers: { "xi-api-key": c.env.ELEVENLABS_API_KEY.trim() },
       signal: AbortSignal.timeout(8000),
     });
-  } catch {
-    return c.json({ error: "teacher_unavailable" }, 503);
+  } catch (e) {
+    console.error("elevenlabs signed url fetch error", e instanceof Error ? e.name : e);
+    return c.json({ error: "teacher_unavailable", upstream: e instanceof Error && e.name === "TimeoutError" ? "timeout" : "network" }, 503);
   }
   if (!res.ok) {
     console.error("elevenlabs signed url failed", res.status);
@@ -551,7 +552,7 @@ app.post("/teacher/session", requireUser, async (c) => {
     return c.json({ error: code, upstream: res.status }, 503);
   }
   const data = (await res.json().catch(() => null)) as { signed_url?: string } | null;
-  if (!data?.signed_url?.startsWith("wss://")) return c.json({ error: "teacher_unavailable" }, 503);
+  if (!data?.signed_url?.startsWith("wss://")) return c.json({ error: "teacher_unavailable", upstream: "bad_response" }, 503);
 
   return c.json({
     signedUrl: data.signed_url,

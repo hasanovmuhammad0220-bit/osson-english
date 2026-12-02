@@ -65,7 +65,7 @@ export interface TeacherSession {
 }
 
 export class ApiError extends Error {
-  constructor(public status: number, public code: string) {
+  constructor(public status: number, public code: string, public detail?: string) {
     super(code);
   }
 }
@@ -77,7 +77,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     headers: init.body ? { "Content-Type": "application/json" } : undefined,
   });
   const data: any = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, data.error ?? "unknown");
+  if (!res.ok) throw new ApiError(res.status, data.error ?? "unknown", data.upstream != null ? String(data.upstream) : undefined);
   return data as T;
 }
 
@@ -114,7 +114,7 @@ export function errorText(e: unknown): string {
     if (e.status === 429) return "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring.";
     if (e.code === "locked") return "Bu dars hali yopiq. Avval oldingi dars va uyga vazifani tugating.";
     if (e.code === "lesson_not_passed") return "Uyga vazifa dars tugagandan keyin ochiladi.";
-    if (e.code === "teacher_unavailable") return "Ustoz hozircha ulanmagan. Birozdan keyin urinib ko'ring.";
+    if (e.code === "teacher_unavailable") return `Ustoz hozircha ulanmagan (sabab: ${e.detail ?? (e.status === 503 ? "kalit yo'q" : e.status)}). Birozdan keyin urinib ko'ring.`;
     if (e.code === "teacher_key_invalid") return "Ustoz ulanmadi: ElevenLabs kaliti noto'g'ri (401). Kalitni Cloudflare'da qayta qo'ying.";
     if (e.code === "teacher_key_permission") return "Ustoz ulanmadi: ElevenLabs kalitida \"ElevenLabs Agents\" ruxsati yo'q (403).";
     if (e.code === "teacher_agent_missing") return "Ustoz ulanmadi: kalit boshqa ElevenLabs akkauntiga tegishli, ustoz topilmadi (404).";
