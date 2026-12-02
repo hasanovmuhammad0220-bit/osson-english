@@ -70,7 +70,9 @@ export async function askGemini(env: GeminiEnv, lesson: Lesson, turns: ChatTurn[
     generationConfig: { temperature: 0.6, maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: "low" } },
   };
   let res: Response | null = null;
+  let tried = "";
   for (const model of models) {
+    tried = model;
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
     try {
       res = await (env.FETCH ?? fetch)(url, {
@@ -82,8 +84,9 @@ export async function askGemini(env: GeminiEnv, lesson: Lesson, turns: ChatTurn[
     } catch (e) {
       return { error: "unavailable", upstream: e instanceof Error && e.name === "TimeoutError" ? "timeout" : "network" };
     }
-    if (res.status !== 404) break;
-    console.error("gemini model not found", model);
+    // 404: model yo'q; 500/503: Google serveri band. Ikkalasida keyingi modelni sinaymiz.
+    if (res.status !== 404 && res.status !== 500 && res.status !== 503) break;
+    console.error("gemini model failed, trying next", model, res.status);
   }
   if (!res) return { error: "unavailable" };
   if (!res.ok) {
@@ -91,7 +94,10 @@ export async function askGemini(env: GeminiEnv, lesson: Lesson, turns: ChatTurn[
     console.error("gemini failed", res.status, detail.slice(0, 300));
     if (res.status === 401 || res.status === 403 || /API_KEY|api key/i.test(detail)) return { error: "key_invalid", upstream: res.status };
     if (res.status === 429) return { error: "busy", upstream: 429 };
-    return { error: "unavailable", upstream: res.status };
+    // Google xato holati (masalan, UNAVAILABLE, NOT_FOUND) va model nomi: tashxis uchun, maxfiy narsa yo'q.
+    let reason = "";
+    try { reason = String(JSON.parse(detail)?.error?.status ?? ""); } catch { /* matn JSON emas */ }
+    return { error: "unavailable", upstream: `${res.status}${reason ? " " + reason : ""}, ${tried}` };
   }
   const data = (await res.json().catch(() => null)) as {
     candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
