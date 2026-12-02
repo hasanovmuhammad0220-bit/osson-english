@@ -115,6 +115,9 @@ export function errorText(e: unknown): string {
     if (e.code === "locked") return "Bu dars hali yopiq. Avval oldingi dars va uyga vazifani tugating.";
     if (e.code === "lesson_not_passed") return "Uyga vazifa dars tugagandan keyin ochiladi.";
     if (e.code === "teacher_unavailable") return "Ustoz hozircha ulanmagan. Birozdan keyin urinib ko'ring.";
+    if (e.code === "teacher_key_invalid") return "Ustoz ulanmadi: ElevenLabs kaliti noto'g'ri (401). Kalitni Cloudflare'da qayta qo'ying.";
+    if (e.code === "teacher_key_permission") return "Ustoz ulanmadi: ElevenLabs kalitida \"ElevenLabs Agents\" ruxsati yo'q (403).";
+    if (e.code === "teacher_agent_missing") return "Ustoz ulanmadi: kalit boshqa ElevenLabs akkauntiga tegishli, ustoz topilmadi (404).";
     if (e.code === "teacher_daily_limit") return "Bugungi ustoz suhbatlari limiti tugadi. Ertaga davom etamiz!";
     if (e.code === "invalid_credentials") return "Email yoki parol noto'g'ri.";
     if (e.code === "invalid_email") return "Email manzilini to'g'ri yozing, masalan: ism@gmail.com";

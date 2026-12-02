@@ -543,7 +543,12 @@ app.post("/teacher/session", requireUser, async (c) => {
   }
   if (!res.ok) {
     console.error("elevenlabs signed url failed", res.status);
-    return c.json({ error: "teacher_unavailable" }, 503);
+    // Sababni aniq ko'rsatamiz (kalitning o'zi hech qachon qaytarilmaydi).
+    const code = res.status === 401 ? "teacher_key_invalid"
+      : res.status === 403 ? "teacher_key_permission"
+      : res.status === 404 ? "teacher_agent_missing"
+      : "teacher_unavailable";
+    return c.json({ error: code, upstream: res.status }, 503);
   }
   const data = (await res.json().catch(() => null)) as { signed_url?: string } | null;
   if (!data?.signed_url?.startsWith("wss://")) return c.json({ error: "teacher_unavailable" }, 503);
