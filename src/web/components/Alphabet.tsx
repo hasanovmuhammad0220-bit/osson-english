@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { ALPHABET } from "../../content/alphabet";
-import { speak, speechSupported } from "../speech";
+import { speakLetter, speechSupported } from "../speech";
 
 /** 26 ta rangli harf. Bosilganda harf nomi inglizcha talaffuz qilinadi. */
 export function Alphabet() {
@@ -10,7 +10,7 @@ export function Alphabet() {
 
   function say(i: number) {
     setActive(ALPHABET[i].upper);
-    speak(ALPHABET[i].speak);
+    return speakLetter(ALPHABET[i].upper, ALPHABET[i].speak);
   }
 
   async function playAll() {
@@ -21,8 +21,9 @@ export function Alphabet() {
     stop.current = false;
     setPlaying(true);
     for (let i = 0; i < ALPHABET.length && !stop.current; i++) {
-      say(i);
-      await new Promise((r) => setTimeout(r, 1100));
+      // Audio tugashini kutamiz (6 soniyadan ortiq emas), keyin qisqa pauza.
+      await Promise.race([say(i), new Promise((r) => setTimeout(r, 6000))]);
+      await new Promise((r) => setTimeout(r, 400));
     }
     setPlaying(false);
     setActive(null);

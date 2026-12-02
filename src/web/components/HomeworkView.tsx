@@ -57,7 +57,7 @@ export function HomeworkView({ lessonId, onExit, onUserUpdate }: { lessonId: str
   return (
     <div className="lesson">
       <header className="lesson-top">
-        <button className="icon-btn" onClick={onExit} aria-label="Chiqish">&times;</button>
+        <button className="back-btn" onClick={onExit} aria-label="Chiqish">&larr; Chiqish</button>
         <div className="hw-title">
           <span className="eyebrow">Uyga vazifa</span>
           <strong>{data.title}</strong>

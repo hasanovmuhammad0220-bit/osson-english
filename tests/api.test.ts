@@ -494,3 +494,61 @@ describe("profile", () => {
     expect((await req("/api/me", { cookie })).status).toBe(401);
   });
 });
+
+describe("talaffuz audio (ElevenLabs TTS)", () => {
+  function memKV() {
+    const m = new Map<string, ArrayBuffer>();
+    return {
+      store: m,
+      get: async (k: string) => m.get(k) ?? null,
+      put: async (k: string, v: ArrayBuffer) => { m.set(k, v); },
+    };
+  }
+
+  it("generates course audio once, then serves it from KV without spending credits", async () => {
+    const cookie = await newSession();
+    const kv = memKV();
+    const calls: { url: string; body: string; key: string | null }[] = [];
+    env = {
+      ...env, ELEVENLABS_API_KEY: " key-1 ", AUDIO: kv,
+      FETCH: async (url: string, init: RequestInit) => {
+        calls.push({ url, body: String(init.body), key: new Headers(init.headers).get("xi-api-key") });
+        return new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { "Content-Type": "audio/mpeg" } });
+      },
+    };
+    const word = LESSONS[0].words[0].en;
+    for (let i = 0; i < 2; i++) {
+      const res = await req(`/api/tts?k=${encodeURIComponent(word)}`, { cookie });
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Content-Type")).toBe("audio/mpeg");
+      expect(res.headers.get("Cache-Control")).toMatch(/private/);
+      expect(new Uint8Array(await res.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
+    }
+    expect(calls).toHaveLength(1);
+    expect(calls[0].key).toBe("key-1");
+    expect(calls[0].url).toMatch(/^https:\/\/api\.elevenlabs\.io\/v1\/text-to-speech\//);
+    expect(JSON.parse(calls[0].body).text).toBe(word);
+    expect(kv.store.size).toBe(1);
+  });
+
+  it("speaks letters as the letter itself and refuses text outside the course", async () => {
+    const cookie = await newSession();
+    const bodies: string[] = [];
+    env = {
+      ...env, ELEVENLABS_API_KEY: "k", AUDIO: memKV(),
+      FETCH: async (_u: string, init: RequestInit) => { bodies.push(String(init.body)); return new Response(new Uint8Array([9])); },
+    };
+    expect((await req("/api/tts?k=letter%3AH", { cookie })).status).toBe(200);
+    expect(JSON.parse(bodies[0]).text).toBe("H.");
+    expect((await req(`/api/tts?k=${encodeURIComponent("say something rude")}`, { cookie })).status).toBe(404);
+    expect((await req("/api/tts?k=letter%3Ah", { cookie })).status).toBe(404);
+    expect(bodies).toHaveLength(1);
+  });
+
+  it("requires sign-in and reports a missing key", async () => {
+    expect((await req("/api/tts?k=letter%3AA")).status).toBe(401);
+    const cookie = await newSession();
+    env = { ...env, AUDIO: memKV() };
+    expect((await req("/api/tts?k=letter%3AA", { cookie })).status).toBe(503);
+  });
+});

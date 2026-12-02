@@ -35,6 +35,7 @@ export function Profile({ user, onUserUpdate, onLogout }: {
 
   return (
     <section className="card">
+      <a className="back-btn" href="#/">&larr; Orqaga</a>
       <h1>Profil</h1>
       <dl className="account">
         <dt>Email</dt>

@@ -75,7 +75,7 @@ export function LessonPlayer({ lessonId, onExit, onUserUpdate }: Props) {
   return (
     <div className="lesson">
       <header className="lesson-top">
-        <button className="icon-btn" onClick={onExit} aria-label="Darsdan chiqish">&times;</button>
+        <button className="back-btn" onClick={onExit} aria-label="Darsdan chiqish">&larr; Chiqish</button>
         <div className="progress" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
           <div className="progress-fill" style={{ width: `${pct}%` }} />
         </div>

@@ -10,8 +10,9 @@ import {
   SECURITY_HEADERS, SESSION_COOKIE, SESSION_MAX_AGE,
   newId, newToken, previousDay, sha256, tashkentDay,
 } from "./security";
+import { type TtsEnv, getAudio } from "./tts";
 
-export interface Env extends OAuthEnv {
+export interface Env extends OAuthEnv, TtsEnv {
   /** "on" bo'lsa email + parol bilan kirish yoqiladi. Hozircha faqat Google (egasining qarori). */
   PASSWORD_LOGIN?: string;
   /** "on" bo'lsa va Apple kalitlari bo'lsa Apple ID bilan kirish yoqiladi. */
@@ -81,7 +82,7 @@ app.use("*", async (c, next) => {
   }
   await next();
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) c.header(k, v);
-  c.header("Cache-Control", "no-store");
+  if (!c.res.headers.get("Cache-Control")) c.header("Cache-Control", "no-store");
 });
 
 app.onError((err, c) => {
@@ -499,6 +500,15 @@ app.post("/lessons/:id/homework/submit", requireUser, async (c) => {
  * API kalit faqat serverda turadi; brauzerga bir martalik signed URL beriladi.
  * Kredit sarfini cheklash uchun: dars ochiq bo'lishi shart va kuniga limit bor.
  */
+// Talaffuz: kurs matnlari uchun ElevenLabs audio (KV'da keshlanadi). k = matn yoki "letter:A".
+app.get("/tts", requireUser, async (c) => {
+  const key = c.req.query("k") ?? "";
+  if (!key || key.length > 200) return c.json({ error: "bad_request" }, 400);
+  const r = await getAudio(c.env, key);
+  if ("error" in r) return c.json({ error: r.error === "not_allowed" ? "not_found" : "tts_unavailable" }, r.error === "not_allowed" ? 404 : 503);
+  return c.body(r.audio, 200, { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=2592000" });
+});
+
 app.post("/teacher/session", requireUser, async (c) => {
   if (!c.env.ELEVENLABS_API_KEY || !c.env.ELEVENLABS_AGENT_ID) {
     return c.json({ error: "teacher_unavailable" }, 503);
@@ -525,7 +535,7 @@ app.post("/teacher/session", requireUser, async (c) => {
   let res: Response;
   try {
     res = await doFetch(url.toString(), {
-      headers: { "xi-api-key": c.env.ELEVENLABS_API_KEY },
+      headers: { "xi-api-key": c.env.ELEVENLABS_API_KEY.trim() },
       signal: AbortSignal.timeout(8000),
     });
   } catch {

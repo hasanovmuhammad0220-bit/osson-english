@@ -19,3 +19,8 @@ migrations_dir = "migrations"
 # Agent ID ochiq ma'lumot. API kalitni esa faqat secret sifatida qo'ying:
 #   npx wrangler secret put ELEVENLABS_API_KEY
 ELEVENLABS_AGENT_ID = "agent_2601m8v0ykxhepkr31k4syw38f61"
+
+# Talaffuz audio keshi (ElevenLabs bir marta generatsiya qiladi, keyin shu yerdan beriladi).
+[[kv_namespaces]]
+binding = "AUDIO"
+id = "2e6c6e41dc6c4610a0a06619a3e7e5b6"

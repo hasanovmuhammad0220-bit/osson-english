@@ -122,7 +122,7 @@ export function TeacherChat({ lessonId, onClose, starter }: { lessonId: string; 
                 : status === "ended" ? "Suhbat tugadi" : ""}
             </span>
           </div>
-          <button className="icon-btn" onClick={onClose} aria-label="Yopish">&times;</button>
+          <button className="back-btn" onClick={onClose} aria-label="Yopish">&times; Yopish</button>
         </header>
         <div className="tabs teacher-modes" role="tablist" aria-label="Suhbat turi">
           <button role="tab" aria-selected={mode === "voice"} className={mode === "voice" ? "active" : ""} onClick={() => switchMode("voice")}>

@@ -136,6 +136,7 @@ export function App() {
         )}
         {route.name === "alphabet" ? (
           <section className="card">
+            <a className="back-btn" href="#/">&larr; Orqaga</a>
             <p className="eyebrow">Alifbo</p>
             <h1>Ingliz alifbosi: 26 harf</h1>
             <Alphabet />
