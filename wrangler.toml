@@ -1,6 +1,8 @@
 name = "osson-english"
 main = "src/worker/index.ts"
 compatibility_date = "2024-11-01"
+# Cloudflare saytida qo'lda qo'shilgan o'zgaruvchilar deploy paytida o'chib ketmasin.
+keep_vars = true
 
 # Frontend (vite build) is served as static assets; /api/* goes to the Worker.
 [assets]
