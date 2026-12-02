@@ -6,7 +6,7 @@ import type { Lesson } from "../content/types";
 import { teacherContext } from "../content/course";
 
 /** Birinchisi ishlamasa (404: model topilmadi), keyingisi sinaladi. */
-export const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-flash-latest"];
+export const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-flash-latest"];
 const GEMINI_TIMEOUT_MS = 20_000;
 export const CHAT_MAX_TURNS = 20;
 export const CHAT_MAX_CHARS = 500;
@@ -71,6 +71,7 @@ export async function askGemini(env: GeminiEnv, lesson: Lesson, turns: ChatTurn[
   };
   let res: Response | null = null;
   let tried = "";
+  const attempts: string[] = [];
   for (const model of models) {
     tried = model;
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
@@ -86,6 +87,7 @@ export async function askGemini(env: GeminiEnv, lesson: Lesson, turns: ChatTurn[
     }
     // 404: model yo'q; 500/503: Google serveri band. Ikkalasida keyingi modelni sinaymiz.
     if (res.status !== 404 && res.status !== 500 && res.status !== 503) break;
+    attempts.push(`${model.replace("gemini-", "")}:${res.status}`);
     console.error("gemini model failed, trying next", model, res.status);
   }
   if (!res) return { error: "unavailable" };
@@ -97,7 +99,7 @@ export async function askGemini(env: GeminiEnv, lesson: Lesson, turns: ChatTurn[
     // Google xato holati (masalan, UNAVAILABLE, NOT_FOUND) va model nomi: tashxis uchun, maxfiy narsa yo'q.
     let reason = "";
     try { reason = String(JSON.parse(detail)?.error?.status ?? ""); } catch { /* matn JSON emas */ }
-    return { error: "unavailable", upstream: `${res.status}${reason ? " " + reason : ""}, ${tried}` };
+    return { error: "unavailable", upstream: `${res.status}${reason ? " " + reason : ""}, ${tried}; ${attempts.join(" ")}`.slice(0, 200) };
   }
   const data = (await res.json().catch(() => null)) as {
     candidates?: { content?: { parts?: { text?: string }[] }; finishReason?: string }[];
