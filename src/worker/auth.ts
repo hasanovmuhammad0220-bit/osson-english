@@ -82,7 +82,7 @@ export interface OAuthEnv {
 }
 
 export function providerEnabled(env: OAuthEnv, p: Provider): boolean {
-  if (p === "google") return !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+  if (p === "google") return !!(env.GOOGLE_CLIENT_ID?.trim() && env.GOOGLE_CLIENT_SECRET?.trim());
   return !!(env.APPLE_CLIENT_ID && env.APPLE_TEAM_ID && env.APPLE_KEY_ID && env.APPLE_PRIVATE_KEY);
 }
 
@@ -94,7 +94,7 @@ export async function pkceChallenge(verifier: string): Promise<string> {
 export function authorizeUrl(env: OAuthEnv, p: Provider, redirectUri: string, state: string, challenge: string): string {
   if (p === "google") {
     const q = new URLSearchParams({
-      client_id: env.GOOGLE_CLIENT_ID!, redirect_uri: redirectUri, response_type: "code",
+      client_id: env.GOOGLE_CLIENT_ID!.trim(), redirect_uri: redirectUri, response_type: "code",
       scope: "openid email", state, code_challenge: challenge, code_challenge_method: "S256",
       prompt: "select_account",
     });
@@ -153,8 +153,8 @@ export async function exchangeCode(
   let url: string;
   if (p === "google") {
     url = "https://oauth2.googleapis.com/token";
-    form.set("client_id", env.GOOGLE_CLIENT_ID!);
-    form.set("client_secret", env.GOOGLE_CLIENT_SECRET!);
+    form.set("client_id", env.GOOGLE_CLIENT_ID!.trim());
+    form.set("client_secret", env.GOOGLE_CLIENT_SECRET!.trim());
     form.set("code_verifier", verifier);
   } else {
     url = "https://appleid.apple.com/auth/token";
@@ -179,7 +179,7 @@ export async function exchangeCode(
   const issOk = p === "google"
     ? claims.iss === "https://accounts.google.com" || claims.iss === "accounts.google.com"
     : claims.iss === "https://appleid.apple.com";
-  const aud = p === "google" ? env.GOOGLE_CLIENT_ID : env.APPLE_CLIENT_ID;
+  const aud = (p === "google" ? env.GOOGLE_CLIENT_ID : env.APPLE_CLIENT_ID)?.trim();
   const audOk = claims.aud === aud || (Array.isArray(claims.aud) && claims.aud.includes(aud));
   const expOk = typeof claims.exp === "number" && claims.exp * 1000 > now;
   if (!issOk || !audOk || !expOk || typeof claims.sub !== "string" || !claims.sub) return null;
