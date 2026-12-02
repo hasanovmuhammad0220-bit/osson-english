@@ -11,8 +11,8 @@ not_found_handling = "single-page-application"
 [[d1_databases]]
 binding = "DB"
 database_name = "osson-db"
-# Replace with the real id from `wrangler d1 create osson-db` before deploying.
-database_id = "00000000-0000-0000-0000-000000000000"
+# Cloudflare D1: osson-db (APAC)
+database_id = "e9f1a57e-58c2-48fe-9721-90d0e07707db"
 migrations_dir = "migrations"
 
 [vars]
