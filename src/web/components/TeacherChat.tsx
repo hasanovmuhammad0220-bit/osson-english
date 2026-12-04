@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api, errorText } from "../api";
 import { BackButton } from "./ui/BackButton";
+import { TeacherBanner } from "./teacher/TeacherBanner";
 
 interface Msg {
   role: "user" | "teacher";
@@ -171,8 +172,12 @@ export function TeacherChat({ lessonId, onClose, starter }: { lessonId: string; 
             Yozish
           </button>
         </div>
-        {mode === "voice" && status === "ready" && (
-          <div className={`voice-orb ${speaking ? "speaking" : "listening"}`} aria-hidden="true" />
+        {/* Jonli banner: robot va ovoz to'lqinlari ustozning holatini ko'rsatadi (oldingi doira o'rnida) */}
+        {!vipNeeded && (
+          <TeacherBanner state={
+            mode === "voice" && status === "ready" ? (speaking ? "speaking" : "listening")
+              : mode === "text" && waiting ? "thinking" : "idle"
+          } />
         )}
 
         {vipNeeded ? (

@@ -1,0 +1,45 @@
+/* ===== TeacherBanner animatsiyalari ===== (faqat transform/opacity — GPU'da, telefonda yengil) */
+
+/* Robot: sekin suzish + boshni sal qiyshaytirish (pastki markaz atrofida) */
+@keyframes tb-robot {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  30% { transform: translate3d(0, -4%, 0) rotate(-2.5deg); }
+  70% { transform: translate3d(0, -2%, 0) rotate(2deg); }
+}
+.tb-robot { animation: tb-robot 6s ease-in-out infinite; transform-origin: 50% 95%; will-change: transform; }
+/* Ustoz gapirganda — tezroq va jonliroq "gapirish" harakati */
+.tb-speaking .tb-robot { animation-duration: 1.6s; }
+
+/* Ovoz to'lqinlari: halqa kattalashib, yo'qoladi. 3 ta halqa navbat bilan (--delay) */
+@keyframes tb-ring {
+  0% { transform: scale(.55); opacity: .55; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+.tb-ring { animation: tb-ring var(--ring-dur, 3.2s) ease-out var(--delay, 0s) infinite; will-change: transform, opacity; }
+.tb-idle .tb-ring { --ring-dur: 4.5s; opacity: 0; animation-name: tb-ring-soft; }
+.tb-listening .tb-ring { --ring-dur: 3.2s; }
+.tb-speaking .tb-ring { --ring-dur: 1.2s; }
+@keyframes tb-ring-soft {
+  0% { transform: scale(.6); opacity: .25; }
+  100% { transform: scale(1.15); opacity: 0; }
+}
+
+/* Gap pufaklari: 9 soniyalik siklda har biri ~3 soniya ko'rinadi (navbat --delay bilan) */
+@keyframes tb-bubble {
+  0%, 2% { transform: translate3d(0, 10px, 0) scale(.85); opacity: 0; }
+  6%, 30% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+  36%, 100% { transform: translate3d(0, -8px, 0) scale(.95); opacity: 0; }
+}
+.tb-bubble { animation: tb-bubble 9s ease-in-out var(--delay, 0s) infinite; opacity: 0; will-change: transform, opacity; }
+
+/* "Yozmoqda..." nuqtalari */
+@keyframes tb-dot { 0%, 80%, 100% { transform: translateY(0); opacity: .4; } 40% { transform: translateY(-3px); opacity: 1; } }
+.tb-dot { animation: tb-dot 1.2s ease-in-out var(--delay, 0s) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tb-robot, .tb-ring, .tb-dot { animation: none !important; }
+  .tb-ring { opacity: 0; }
+  /* Pufaklar harakatsiz: faqat birinchisi ko'rinib turadi */
+  .tb-bubble { animation: none !important; opacity: 0; }
+  .tb-bubble:first-of-type { opacity: 1; }
+}

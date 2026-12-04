@@ -14,6 +14,7 @@
   --bad: #b91c1c;
   --bad-soft: #fdecec;
   --radius: 14px;
+  --on-brand: #ffffff; /* ko'k (brand) fon ustidagi matn rangi */
   color-scheme: light;
 }
 
@@ -25,6 +26,7 @@
     --muted: #98a3b8;
     --line: #25304a;
     --brand: #60a5fa;
+    --on-brand: #0b1120; /* tungi rejimda brand och ko'k — ustidagi matn to'q bo'lsin */
     --brand-strong: #93c5fd;
     --brand-soft: #172554;
     --unit-bg: #1e3a8a;
@@ -66,7 +68,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 1.5rem 0; }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--text); text-decoration: none; }
 .brand-mark {
   display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px;
-  background: var(--brand); color: #fff; font-weight: 800;
+  background: var(--brand); color: var(--on-brand); font-weight: 800;
 }
 .stats { display: flex; gap: 6px; align-items: center; }
 .stat {
@@ -114,7 +116,7 @@ a.path-link:hover { border-color: var(--brand); }
   cursor: pointer; text-decoration: none;
 }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn-primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+.btn-primary { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
 .btn-primary:hover:not(:disabled) { background: var(--brand-strong); }
 .btn-danger { background: var(--bad); border-color: var(--bad); color: #fff; }
 .btn-block { width: 100%; margin-top: 16px; }
@@ -272,11 +274,12 @@ a.path-link:hover { border-color: var(--brand); }
 }
 .teacher-head { display: flex; align-items: center; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .teacher-head > div { display: flex; flex-direction: column; flex: 1; }
-.teacher-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; font-weight: 800; }
+.teacher-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--brand); color: var(--on-brand); display: grid; place-items: center; font-weight: 800; }
 .teacher-list { flex: 1; overflow-y: auto; padding: 12px 0; display: flex; flex-direction: column; gap: 8px; }
 .bubble { max-width: 85%; padding: 10px 12px; border-radius: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.bubble.teacher { align-self: flex-start; background: var(--brand-soft); border-bottom-left-radius: 4px; }
-.bubble.user { align-self: flex-end; background: var(--brand); color: #fff; border-bottom-right-radius: 4px; }
+/* .bubble.teacher elementi ".teacher" (chat oynasi) uslubini ham olib qolardi (balandligi 85vh) — qaytarib qo'yamiz */
+.bubble.teacher { align-self: flex-start; background: var(--brand-soft); width: auto; height: auto; display: block; padding: 10px 12px; border-radius: 14px; border-bottom-left-radius: 4px; }
+.bubble.user { align-self: flex-end; background: var(--brand); color: var(--on-brand); border-bottom-right-radius: 4px; }
 .bubble.typing { color: var(--muted); font-style: italic; }
 .teacher-form { display: flex; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
 .teacher-form input {
