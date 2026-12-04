@@ -52,6 +52,13 @@
 }
 .hs-globe-shadow { animation: hs-globe-shadow 7s ease-in-out infinite; will-change: transform, opacity; }
 
+/* Harflar: har biri o'z ritmida suzadi va ozgina buriladi (--lift — o'z balandligiga nisbatan %) */
+@keyframes hs-letter {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(var(--rot-a, 0deg)); }
+  50% { transform: translate3d(var(--drift, 0%), var(--lift, -8%), 0) rotate(var(--rot-b, 0deg)); }
+}
+.hs-letter { animation: hs-letter var(--dur, 6s) ease-in-out var(--delay, 0s) infinite; will-change: transform; }
+
 @media (prefers-reduced-motion: reduce) {
-  .hs-globe, .hs-globe-shadow { animation: none !important; }
+  .hs-globe, .hs-globe-shadow, .hs-letter { animation: none !important; }
 }

@@ -3,9 +3,9 @@ import "./hero-scene.css";
 
 /* HeroScene — bosh sahifadagi "3D Education" rasmli banner va uning ustidagi jonli qatlamlar.
 
-   Muhim: rasm BITTA qatlamdan iborat (kitoblar, harflar fonga "yopishgan").
-   Globus bundan mustasno: u alohida fonsiz rasm (hero-globe.webp), asosiy rasmdan esa olib tashlangan —
-   shuning uchun u mustaqil suza oladi. Qolganlari uchun rasm USTIGA yengil SVG/CSS elementlar qo'yamiz:
+   Muhim: asosiy rasm BITTA qatlam. Globus va A, B, C harflari undan olib tashlangan va alohida
+   fonsiz rasmlar sifatida (hero-globe.webp, hero-letter-*.webp) aynan o'sha joyga qaytarilgan —
+   shuning uchun ular mustaqil harakatlana oladi. Kitoblar fonda qoladi (globus ularning ustida turadi). Qolganlari uchun rasm USTIGA yengil SVG/CSS elementlar qo'yamiz:
      • rasmdagi yulduzlar ustida uchqunlar (yulduzlar "yaltiraydi")
      • orbita bo'ylab aylanadigan nur nuqtasi va samolyot izidagi nur
      • suzuvchi 3D sharchalar, sekin suzuvchi bulutlar
@@ -27,6 +27,15 @@ const STARS = [
 ];
 
 // Yangi (rasmda yo'q) suzuvchi sharchalar: joyi foizda, harakat yo'nalishi px da
+// Alohida harflar (Higgsfield'da yaratilgan, fonsiz). Asosiy rasmdagi eski harflar o'chirilgan,
+// bular aynan o'sha joyda turadi. x/y/w — rasmga nisbatan foiz; rot/lift/dur — har birining o'z harakati.
+const LETTERS = [
+  { src: "a", x: 5.58, y: 6.43, w: 8.34, rotA: "-4deg", rotB: "5deg", lift: "-9%", drift: "3%", dur: 6.2, delay: 0 },
+  { src: "b-purple", x: 73.29, y: 4.68, w: 6.77, rotA: "6deg", rotB: "-4deg", lift: "-11%", drift: "-4%", dur: 7.4, delay: 1.1 },
+  { src: "c", x: 87.37, y: 34.64, w: 7.2, rotA: "-6deg", rotB: "4deg", lift: "-10%", drift: "2%", dur: 6.8, delay: 2.3 },
+  { src: "b-yellow", x: 1.53, y: 77.9, w: 7.22, rotA: "3deg", rotB: "-5deg", lift: "-7%", drift: "4%", dur: 5.6, delay: 0.6 },
+];
+
 const PARTICLES = [
   { x: 44, y: 24, s: 12, dx: "10px", dy: "-12px", d: 8 },
   { x: 72, y: 36, s: 9, dx: "-8px", dy: "10px", d: 9 },
@@ -61,6 +70,18 @@ export function HeroScene() {
           style={{ left: "10.4%", top: "67.6%", width: "10.2%", height: "1.6%" }} />
         <img src="/img/hero-globe.webp" alt="" width={300} height={438} decoding="async"
           className="hs-globe absolute h-auto max-w-none" style={{ left: "7.9%", top: "23.7%", width: "17.3%" }} />
+      </div>
+
+      {/* 1b-qatlam: harflar. Rasm qatlami bilan bir xil o'lchamli quti (-inset-[2%]) — joylashuv mos tushadi,
+          lekin chuqurligi kattaroq (9): sichqoncha harakatida harflar fondan sal oldinda turgandek siljiydi. */}
+      <div className="hs-layer absolute -inset-[2%]" style={{ "--depth": 9 } as Vars}>
+        {LETTERS.map((l) => (
+          <img key={l.src} src={`/img/hero-letter-${l.src}.webp`} alt="" decoding="async"
+            className="hs-letter absolute h-auto max-w-none drop-shadow-[0_6px_8px_rgba(30,64,175,.25)]"
+            style={{ left: `${l.x}%`, top: `${l.y}%`, width: `${l.w}%`,
+              "--rot-a": l.rotA, "--rot-b": l.rotB, "--lift": l.lift, "--drift": l.drift,
+              "--dur": `${l.dur}s`, "--delay": `${-l.delay}s` } as Vars} />
+        ))}
       </div>
 
       {/* 2-qatlam: bulutlar (yarim shaffof oq, rasmdagi bulutlarga qo'shilib ketadi) */}
