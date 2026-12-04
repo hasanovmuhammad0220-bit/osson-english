@@ -17,6 +17,7 @@
   "license": "ISC",
   "dependencies": {
     "@elevenlabs/client": "^1.38.0",
+    "@tanstack/react-query": "5.107.2",
     "axios": "1.21.1",
     "hono": "^4.13.23",
     "react": "^18.3.1",

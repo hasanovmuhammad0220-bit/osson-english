@@ -118,6 +118,7 @@ export function errorText(e: unknown): string {
     if (e.code === "network") return "Internet aloqasi yo'q. Ulanishni tekshirib, qayta urinib ko'ring.";
     if (e.code === "timeout") return "Server javob bermadi. Birozdan keyin qayta urinib ko'ring.";
     if (e.status === 429) return "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring.";
+    if (e.code === "not_found") return "Bunday dars topilmadi. Bosh sahifadan darsni tanlang.";
     if (e.code === "locked") return "Bu dars hali yopiq. Avval oldingi dars va uyga vazifani tugating.";
     if (e.code === "lesson_not_passed") return "Uyga vazifa dars tugagandan keyin ochiladi.";
     if (e.code === "teacher_unavailable") return `Ustoz hozircha ulanmagan (sabab: ${e.detail ?? (e.status === 503 ? "kalit yo'q" : e.status)}). Birozdan keyin urinib ko'ring.`;

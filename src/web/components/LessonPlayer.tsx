@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { api, errorText, type PublicLesson, type PublicUser, type SubmitResult } from "../api";
 import type { Exercise, Word } from "../../content/types";
 import { isCorrect } from "../../content/answer";
@@ -7,6 +8,7 @@ import { TeacherChat } from "./TeacherChat";
 import { WordIcon } from "./WordIcon";
 import { Alphabet } from "./Alphabet";
 import { BackButton } from "./ui/BackButton";
+import { queryKeys } from "../queryClient";
 
 type Phase =
   | { kind: "intro" }
@@ -23,16 +25,21 @@ interface Props {
 }
 
 export function LessonPlayer({ lessonId, onExit, onUserUpdate }: Props) {
-  const [lesson, setLesson] = useState<PublicLesson | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // useQuery: "shu darsni serverdan olib kel va keshda saqla".
+  // Avval useState + useEffect bilan 3 ta narsani o'zimiz boshqarardik (ma'lumot, xato, yuklanish).
+  // Endi TanStack Query hammasini o'zi qiladi va natijani keshda saqlaydi.
+  const lessonQuery = useQuery({
+    queryKey: queryKeys.lesson(lessonId), // keshdagi nomi: ["lesson", "l01"]
+    queryFn: async () => (await api.lesson(lessonId)).lesson, // ma'lumotni qanday olish
+  });
+  const lesson: PublicLesson | undefined = lessonQuery.data;
+  // Javobni yuborishdagi xato alohida saqlanadi (bu "olish" emas, "yuborish" — u keyingi darslarda useMutation bo'ladi).
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const error = lessonQuery.error ? errorText(lessonQuery.error) : submitError;
   const [phase, setPhase] = useState<Phase>({ kind: "intro" });
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [teacher, setTeacher] = useState<{ starter?: string } | null>(null);
-
-  useEffect(() => {
-    api.lesson(lessonId).then((d) => setLesson(d.lesson)).catch((e) => setError(errorText(e)));
-  }, [lessonId]);
 
   if (error) {
     return (
@@ -60,7 +67,7 @@ export function LessonPlayer({ lessonId, onExit, onUserUpdate }: Props) {
       onUserUpdate(result.user);
       setPhase({ kind: "result", result });
     } catch (e) {
-      setError(errorText(e));
+      setSubmitError(errorText(e));
     } finally {
       setSubmitting(false);
     }
