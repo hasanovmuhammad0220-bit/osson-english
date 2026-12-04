@@ -12,6 +12,7 @@ import { BrandLogo } from "./components/ui/BrandLogo";
 
 type Route =
   | { name: "home" }
+  | { name: "unit"; id: string } // bo'lim sahifasi: #/unit/u1
   | { name: "lesson"; id: string }
   | { name: "homework"; id: string }
   | { name: "profile" }
@@ -22,6 +23,8 @@ function parseHash(): Route {
   const h = window.location.hash.replace(/^#\/?/, "");
   const m = /^lesson\/([a-z0-9]{1,10})$/.exec(h);
   if (m) return { name: "lesson", id: m[1] };
+  const un = /^unit\/([a-z0-9]{1,10})$/.exec(h); // faqat kichik harf va raqam — xavfsiz
+  if (un) return { name: "unit", id: un[1] };
   const hw = /^homework\/([a-z0-9]{1,10})$/.exec(h);
   if (hw) return { name: "homework", id: hw[1] };
   if (h === "profile") return { name: "profile" };
@@ -73,7 +76,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (auth === "in" && route.name === "home") refresh();
+    if (auth === "in" && (route.name === "home" || route.name === "unit")) refresh();
   }, [auth, route, refresh]);
 
   if (auth === "loading") return <p className="muted center">Yuklanmoqda...</p>;
@@ -152,7 +155,7 @@ export function App() {
         ) : route.name === "profile" ? (
           <Profile user={user} onUserUpdate={setUser} onLogout={logout} />
         ) : units ? (
-          <CoursePath units={units} userName={user?.name ?? ""} />
+          <CoursePath units={units} userName={user?.name ?? ""} unitId={route.name === "unit" ? route.id : undefined} />
         ) : (
           !error && <p className="muted center">Yuklanmoqda...</p>
         )}
