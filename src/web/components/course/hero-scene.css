@@ -1,51 +1,37 @@
 /* ===== HeroScene animatsiyalari =====
-   Faqat transform va opacity ishlatiladi — ularni brauzer GPU'da chizadi,
-   sahifa qayta hisoblanmaydi (layout yo'q), shuning uchun telefonda ham silliq. */
+   Faqat transform va opacity — brauzer ularni GPU'da chizadi, sahifa qayta hisoblanmaydi,
+   shuning uchun telefonda ham silliq ishlaydi. */
 
-/* Umumiy "suzish": yuqoriga-pastga + ozgina burilish. Har element o'z davomiyligi va
-   kechikishi bilan ishlaydi (--dur, --delay), shuning uchun hammasi bir xil harakatlanmaydi. */
-@keyframes hs-float {
-  0%, 100% { transform: translate3d(0, 0, 0) rotate(var(--rot-a, 0deg)); }
-  50% { transform: translate3d(0, var(--lift, -10px), 0) rotate(var(--rot-b, 0deg)); }
+/* Yulduz "yaltirashi": rasmdagi yulduzlar ustida oq uchqun kattalashib-kichrayadi */
+@keyframes hs-twinkle {
+  0%, 100% { transform: scale(.4) rotate(0deg); opacity: 0; }
+  50% { transform: scale(1) rotate(45deg); opacity: .95; }
 }
-.hs-float { animation: hs-float var(--dur, 6s) ease-in-out var(--delay, 0s) infinite; will-change: transform; }
+.hs-twinkle { animation: hs-twinkle var(--dur, 3s) ease-in-out var(--delay, 0s) infinite; will-change: transform, opacity; }
 
-/* Globus: ichidagi qit'alar chapga siljiydi — sharning o'z o'qi atrofida aylanishi kabi ko'rinadi */
-@keyframes hs-spin { from { transform: translateX(0); } to { transform: translateX(-120px); } }
-.hs-globe-land { animation: hs-spin 18s linear infinite; }
-
-/* Bulutlar: sekin gorizontal harakat */
-@keyframes hs-drift { from { transform: translate3d(-30%, 0, 0); } to { transform: translate3d(130%, 0, 0); } }
-.hs-cloud { animation: hs-drift var(--dur, 40s) linear var(--delay, 0s) infinite; will-change: transform; }
-
-/* Qog'oz samolyot: chapdan o'ngga to'lqinsimon uchadi, boshida va oxirida yo'qoladi */
-@keyframes hs-fly {
-  0%   { transform: translate3d(-40px, 30px, 0) rotate(-8deg); opacity: 0; }
-  10%  { opacity: 1; }
-  35%  { transform: translate3d(35%, -6px, 0) rotate(-14deg); }
-  65%  { transform: translate3d(70%, 18px, 0) rotate(4deg); }
-  90%  { opacity: 1; }
-  100% { transform: translate3d(110%, -10px, 0) rotate(-10deg); opacity: 0; }
-}
-.hs-plane { animation: hs-fly 13s ease-in-out 1s infinite; will-change: transform, opacity; }
-
-/* Zarrachalar: har biri o'z yo'nalishida (--dx, --dy) borib-qaytadi */
+/* Zarrachalar (3D sharchalar): har biri o'z yo'nalishida (--dx, --dy) borib-qaytadi */
 @keyframes hs-particle {
-  0%, 100% { transform: translate3d(0, 0, 0); opacity: .9; }
-  50% { transform: translate3d(var(--dx), var(--dy), 0); opacity: .5; }
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(var(--dx), var(--dy), 0); }
 }
 .hs-particle { animation: hs-particle var(--dur, 7s) ease-in-out var(--delay, 0s) infinite; will-change: transform; }
 
-/* Parallaks qatlami: --px/--py JavaScript'dan keladi (-1..1), --depth — qatlam "chuqurligi" */
+/* Bulutlar: sekin gorizontal suzish */
+@keyframes hs-drift {
+  from { transform: translate3d(-20%, 0, 0); }
+  to { transform: translate3d(120%, 0, 0); }
+}
+.hs-cloud { animation: hs-drift var(--dur, 50s) linear var(--delay, 0s) infinite; will-change: transform; }
+
+/* Parallaks: --px/--py JavaScript'dan (-1..1), --depth — qatlam chuqurligi (px) */
 .hs-layer {
   transform: translate3d(calc(var(--px, 0) * var(--depth, 0) * 1px), calc(var(--py, 0) * var(--depth, 0) * 1px), 0);
-  transition: transform .4s ease-out;
+  transition: transform .5s ease-out;
 }
 
-/* Foydalanuvchi tizimda "harakatni kamaytirish"ni yoqqan bo'lsa — hamma animatsiya to'xtaydi,
-   rasm esa joyida qoladi (accessibility). */
+/* "Harakatni kamaytirish" yoqilgan bo'lsa — hamma narsa to'xtaydi (accessibility) */
 @media (prefers-reduced-motion: reduce) {
-  .hs-float, .hs-globe-land, .hs-cloud, .hs-plane, .hs-particle { animation: none !important; }
-  .hs-plane { opacity: 1; transform: translate3d(55%, 0, 0) rotate(-10deg); }
+  .hs-twinkle, .hs-particle, .hs-cloud { animation: none !important; }
+  .hs-twinkle { opacity: 0; }
   .hs-layer { transform: none !important; }
 }
