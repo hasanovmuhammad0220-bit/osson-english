@@ -8,6 +8,7 @@ import { HomeworkView } from "./components/HomeworkView";
 import { AuthScreen } from "./components/AuthScreen";
 import { Alphabet } from "./components/Alphabet";
 import { BackButton } from "./components/ui/BackButton";
+import { BrandLogo } from "./components/ui/BrandLogo";
 
 type Route =
   | { name: "home" }
@@ -116,9 +117,10 @@ export function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <a className="brand" href="#/">
-          <span className="brand-mark" aria-hidden="true">O</span>
-          Osson English
+        {/* whitespace-nowrap — nom hech qachon ikki qatorga bo'linmaydi */}
+        <a className="brand whitespace-nowrap text-lg tracking-tight" href="#/" aria-label="Osson English — bosh sahifa">
+          <BrandLogo size={38} />
+          <span><span className="font-extrabold text-ink">Osson</span> <span className="font-semibold text-brand">English</span></span>
         </a>
         <div className="stats" aria-label="Statistika">
           <span className="stat whitespace-nowrap" title="Kunlik seriya">
