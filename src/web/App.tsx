@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, api, errorText, type PublicUser, type UnitSummary } from "./api";
+import { ApiError, api, errorText, type UnitSummary } from "./api";
+import { useAuth } from "./authStore";
 import { CoursePath } from "./components/CoursePath";
 import { LessonPlayer } from "./components/LessonPlayer";
 import { Profile } from "./components/Profile";
@@ -36,8 +37,12 @@ export function navigate(path: string) {
 export function App() {
   const [route, setRoute] = useState<Route>(parseHash);
   const [units, setUnits] = useState<UnitSummary[] | null>(null);
-  const [user, setUser] = useState<PublicUser | null>(null);
-  const [auth, setAuth] = useState<"loading" | "out" | "in">("loading");
+  // Foydalanuvchi va kirish holati endi Zustand store'da (authStore.ts).
+  // useAuth((s) => s.user) — store'dan faqat kerakli bo'lakni olamiz ("selector").
+  // Shu bo'lak o'zgarsa, komponent qayta chiziladi; boshqa bo'laklar o'zgarsa — yo'q.
+  const user = useAuth((s) => s.user);
+  const auth = useAuth((s) => s.status);
+  const { signIn, setUser, signOut } = useAuth.getState(); // action'lar o'zgarmaydi, shuning uchun to'g'ridan-to'g'ri olamiz
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -50,7 +55,7 @@ export function App() {
     try {
       const data = await api.course();
       setUnits(data.units);
-      setUser(data.user);
+      if (data.user) setUser(data.user);
       setError(null);
     } catch (e) {
       setError(errorText(e));
@@ -59,10 +64,10 @@ export function App() {
 
   useEffect(() => {
     api.me()
-      .then((r) => { setUser(r.user); setAuth("in"); })
+      .then((r) => signIn(r.user))
       .catch((e) => {
-        if (e instanceof ApiError && e.status === 401) setAuth("out");
-        else { setError(errorText(e)); setAuth("out"); }
+        if (!(e instanceof ApiError && e.status === 401)) setError(errorText(e));
+        signOut();
       });
   }, []);
 
@@ -76,7 +81,7 @@ export function App() {
     return (
       <AuthScreen
         oauthError={route.name === "login" ? route.error : null}
-        onSignedIn={(u) => { setUser(u); setAuth("in"); navigate(""); }}
+        onSignedIn={(u) => { signIn(u); navigate(""); }}
       />
     );
   }
@@ -88,9 +93,8 @@ export function App() {
 
   const logout = async () => {
     await api.logout().catch(() => undefined);
-    setUser(null);
     setUnits(null);
-    setAuth("out");
+    signOut();
     navigate("");
   };
 
