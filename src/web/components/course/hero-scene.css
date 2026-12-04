@@ -35,3 +35,23 @@
   .hs-twinkle { opacity: 0; }
   .hs-layer { transform: none !important; }
 }
+
+/* Globus: sekin suzadi va ozgina chayqaladi (pastki markaz atrofida) — har xil davomiylik,
+   shuning uchun harakat takrorlanuvchi "robot"ga o'xshamaydi */
+@keyframes hs-globe {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  30% { transform: translate3d(0, -2.2%, 0) rotate(-2deg); }
+  70% { transform: translate3d(0, -1.2%, 0) rotate(1.6deg); }
+}
+.hs-globe { animation: hs-globe 7s ease-in-out infinite; transform-origin: 50% 100%; will-change: transform; }
+/* Kitob ustidagi soya: globus ko'tarilganda kichrayadi va xiralashadi */
+@keyframes hs-globe-shadow {
+  0%, 100% { transform: scaleX(1); opacity: .35; }
+  30% { transform: scaleX(.82); opacity: .2; }
+  70% { transform: scaleX(.9); opacity: .27; }
+}
+.hs-globe-shadow { animation: hs-globe-shadow 7s ease-in-out infinite; will-change: transform, opacity; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hs-globe, .hs-globe-shadow { animation: none !important; }
+}

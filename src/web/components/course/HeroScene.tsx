@@ -3,9 +3,9 @@ import "./hero-scene.css";
 
 /* HeroScene — bosh sahifadagi "3D Education" rasmli banner va uning ustidagi jonli qatlamlar.
 
-   Muhim: rasm BITTA qatlamdan iborat (globus, kitoblar, harflar fonga "yopishgan").
-   Shuning uchun rasm ichidagi narsalarni qirqib harakatlantirmaymiz (sifat buziladi).
-   Uning o'rniga rasm USTIGA alohida, yengil SVG/CSS elementlar qo'yamiz:
+   Muhim: rasm BITTA qatlamdan iborat (kitoblar, harflar fonga "yopishgan").
+   Globus bundan mustasno: u alohida fonsiz rasm (hero-globe.webp), asosiy rasmdan esa olib tashlangan —
+   shuning uchun u mustaqil suza oladi. Qolganlari uchun rasm USTIGA yengil SVG/CSS elementlar qo'yamiz:
      • rasmdagi yulduzlar ustida uchqunlar (yulduzlar "yaltiraydi")
      • orbita bo'ylab aylanadigan nur nuqtasi va samolyot izidagi nur
      • suzuvchi 3D sharchalar, sekin suzuvchi bulutlar
@@ -55,6 +55,12 @@ export function HeroScene() {
           fetchPriority="high" decoding="async"
           className="h-full w-full object-cover"
         />
+        {/* Globus — alohida fonsiz rasm. Asosiy rasmdagi eski globus o'chirilgan, uning o'rnida shu turadi.
+            Joyi rasm koordinatalaridan foizga o'girilgan: chap 132px, tepa 223px, eni 289px (1672×941 ichida). */}
+        <span className="hs-globe-shadow absolute block rounded-[50%] bg-[#1e3a8a] blur-[3px]"
+          style={{ left: "10.4%", top: "67.6%", width: "10.2%", height: "1.6%" }} />
+        <img src="/img/hero-globe.webp" alt="" width={300} height={438} decoding="async"
+          className="hs-globe absolute h-auto max-w-none" style={{ left: "7.9%", top: "23.7%", width: "17.3%" }} />
       </div>
 
       {/* 2-qatlam: bulutlar (yarim shaffof oq, rasmdagi bulutlarga qo'shilib ketadi) */}
