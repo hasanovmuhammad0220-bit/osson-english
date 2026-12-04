@@ -18,7 +18,7 @@ export function CourseHero({ userName, done, total, current }: Props) {
 
   return (
     // bg-gradient-to-br: chap-yuqoridan o'ng-pastga rang o'tishi (brand → brand-strong)
-    <section className="mb-6 overflow-hidden rounded-3xl bg-gradient-to-br from-brand to-brand-strong p-6 dark:from-[#115e57] dark:to-[#0b3f3a] text-white shadow-lg sm:p-8">
+    <section className="mb-6 overflow-hidden rounded-3xl bg-gradient-to-br from-brand to-brand-strong p-6 dark:from-[#1e3a8a] dark:to-[#172554] text-white shadow-lg sm:p-8">
       <h1 className="m-0 text-2xl font-extrabold sm:text-3xl">
         {userName ? `Salom, ${userName}!` : "Ingliz tilini noldan boshlang"}
       </h1>
@@ -40,7 +40,7 @@ export function CourseHero({ userName, done, total, current }: Props) {
       <div className="mt-6 flex flex-wrap gap-3">
         {href && (
           // hover: va focus-visible: — sichqoncha ustiga kelganda va klaviatura bilan tanlanganda ko'rinish
-          <a href={href} className="inline-flex items-center rounded-xl bg-white px-5 py-3 font-bold text-[#0b5f58] no-underline shadow-md transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white">
+          <a href={href} className="inline-flex items-center rounded-xl bg-white px-5 py-3 font-bold text-[#1e40af] no-underline shadow-md transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white">
             {label} &rarr;
           </a>
         )}

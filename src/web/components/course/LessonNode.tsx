@@ -13,7 +13,7 @@ interface Props {
 // Har holat uchun klasslar bitta obyektda — JSX ichida uzun if/else yozmaslik uchun.
 const nodeStyle: Record<LessonState, string> = {
   done: "bg-accent text-white",
-  open: "bg-brand text-white",
+  open: "bg-brand text-white dark:text-[#0b1120]",
   locked: "bg-line text-muted",
 };
 
