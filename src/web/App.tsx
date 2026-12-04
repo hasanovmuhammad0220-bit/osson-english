@@ -121,10 +121,10 @@ export function App() {
           Osson English
         </a>
         <div className="stats" aria-label="Statistika">
-          <span className="stat" title="Kunlik seriya">
+          <span className="stat whitespace-nowrap" title="Kunlik seriya">
             <FlameIcon /> {user?.streak ?? 0}
           </span>
-          <span className="stat" title="Tajriba ballari">
+          <span className="stat whitespace-nowrap" title="Tajriba ballari">
             <StarIcon /> {user?.xp ?? 0} XP
           </span>
           <a className="stat stat-link" href="#/profile" aria-label="Profil">
