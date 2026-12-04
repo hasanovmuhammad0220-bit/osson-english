@@ -6,6 +6,7 @@ import { speak, speechSupported } from "../speech";
 import { TeacherChat } from "./TeacherChat";
 import { WordIcon } from "./WordIcon";
 import { Alphabet } from "./Alphabet";
+import { BackButton } from "./ui/BackButton";
 
 type Phase =
   | { kind: "intro" }
@@ -75,7 +76,7 @@ export function LessonPlayer({ lessonId, onExit, onUserUpdate }: Props) {
   return (
     <div className="lesson">
       <header className="lesson-top">
-        <button className="back-btn" onClick={onExit} aria-label="Darsdan chiqish">&larr; Chiqish</button>
+        <BackButton onClick={onExit} label="Darsdan chiqish">&larr; Chiqish</BackButton>
         <div className="progress" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
           <div className="progress-fill" style={{ width: `${pct}%` }} />
         </div>

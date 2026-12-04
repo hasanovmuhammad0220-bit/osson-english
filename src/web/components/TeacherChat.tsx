@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, api, errorText } from "../api";
+import { BackButton } from "./ui/BackButton";
 
 interface Msg {
   role: "user" | "teacher";
@@ -160,7 +161,7 @@ export function TeacherChat({ lessonId, onClose, starter }: { lessonId: string; 
                 : status === "ended" ? "Suhbat tugadi" : ""}
             </span>
           </div>
-          <button className="back-btn" onClick={onClose} aria-label="Yopish">&times; Yopish</button>
+          <BackButton onClick={onClose} label="Yopish">&times; Yopish</BackButton>
         </header>
         <div className="tabs teacher-modes" role="tablist" aria-label="Suhbat turi">
           <button role="tab" aria-selected={mode === "voice"} className={mode === "voice" ? "active" : ""} onClick={() => switchMode("voice")}>

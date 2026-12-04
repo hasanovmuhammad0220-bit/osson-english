@@ -1,0 +1,29 @@
+/*
+ * Tailwind CSS ulanishi.
+ * Hozircha "preflight" (brauzer uslublarini nolga tushirish) ni ulamaymiz,
+ * shunda eski styles.css buzilmaydi. Sahifalarni Tailwind'ga ko'chirib bo'lgach yoqamiz.
+ */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+/* Eski uslublar "base" qatlamida: Tailwind klasslari (utilities) doim ulardan ustun turadi. */
+@import "./styles.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/*
+ * Loyiha ranglari. Qiymatlar styles.css dagi o'zgaruvchilardan olinadi,
+ * shuning uchun qorong'i rejim (dark mode) ham o'zi ishlaydi.
+ * Ishlatilishi: bg-brand, text-muted, border-line, bg-surface ...
+ */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-soft: var(--brand-soft);
+  --color-accent: var(--accent);
+  --color-ok: var(--ok);
+  --color-bad: var(--bad);
+}

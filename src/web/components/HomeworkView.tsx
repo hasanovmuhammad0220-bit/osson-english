@@ -3,6 +3,7 @@ import { api, errorText, type HomeworkData, type PublicUser, type SubmitResult }
 import { speak } from "../speech";
 import { ExerciseInput, ExercisePrompt, SpeakerIcon } from "./LessonPlayer";
 import { WordIcon } from "./WordIcon";
+import { BackButton } from "./ui/BackButton";
 
 type Phase = "memorize" | "practice" | "result";
 
@@ -57,7 +58,7 @@ export function HomeworkView({ lessonId, onExit, onUserUpdate }: { lessonId: str
   return (
     <div className="lesson">
       <header className="lesson-top">
-        <button className="back-btn" onClick={onExit} aria-label="Chiqish">&larr; Chiqish</button>
+        <BackButton onClick={onExit} label="Chiqish">&larr; Chiqish</BackButton>
         <div className="hw-title">
           <span className="eyebrow">Uyga vazifa</span>
           <strong>{data.title}</strong>

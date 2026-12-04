@@ -134,13 +134,6 @@ a.path-link:hover { border-color: var(--brand); }
 .goal { background: var(--brand-soft); padding: 10px 12px; border-radius: 10px; }
 .tip { margin-top: 14px; padding: 12px 14px; border-left: 4px solid var(--accent); background: var(--bg); border-radius: 0 10px 10px 0; }
 
-.back-btn {
-  display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 40px; padding: 0 14px;
-  border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text);
-  font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; margin-bottom: 8px;
-}
-.lesson-top .back-btn, .teacher-backdrop .back-btn { margin-bottom: 0; }
-.back-btn:hover { border-color: var(--brand); color: var(--brand); }
 .lesson-top { display: flex; align-items: center; gap: 12px; padding: 14px 0 4px; }
 .icon-btn {
   width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface);

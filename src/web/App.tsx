@@ -6,6 +6,7 @@ import { Profile } from "./components/Profile";
 import { HomeworkView } from "./components/HomeworkView";
 import { AuthScreen } from "./components/AuthScreen";
 import { Alphabet } from "./components/Alphabet";
+import { BackButton } from "./components/ui/BackButton";
 
 type Route =
   | { name: "home" }
@@ -136,7 +137,7 @@ export function App() {
         )}
         {route.name === "alphabet" ? (
           <section className="card">
-            <a className="back-btn" href="#/">&larr; Orqaga</a>
+            <BackButton href="#/" className="mb-2">&larr; Orqaga</BackButton>
             <p className="eyebrow">Alifbo</p>
             <h1>Ingliz alifbosi: 26 harf</h1>
             <Alphabet />
