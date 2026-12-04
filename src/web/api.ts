@@ -1,3 +1,4 @@
+import { ApiError, http } from "./http";
 import type { Exercise, Lesson, Word } from "../content/types";
 
 export type PublicLesson = Omit<Lesson, "homework">;
@@ -66,30 +67,29 @@ export interface TeacherSession {
   remainingToday: number;
 }
 
-export class ApiError extends Error {
-  constructor(public status: number, public code: string, public detail?: string) {
-    super(code);
-  }
-}
+export { ApiError };
 
-async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`/api${path}`, {
-    credentials: "same-origin",
-    ...init,
-    headers: init.body ? { "Content-Type": "application/json" } : undefined,
+/**
+ * Eski "call" funksiyasi o'rniga endi Axios ishlatiladi.
+ * Tashqi ko'rinishi o'zgarmadi, shuning uchun sahifalardagi kodni o'zgartirish shart emas.
+ */
+async function call<T>(path: string, init: { method?: "GET" | "POST" | "PATCH" | "DELETE"; data?: unknown } = {}): Promise<T> {
+  const res = await http.request<T>({
+    url: path,
+    method: init.method ?? "GET",
+    // Axios obyektni o'zi JSON'ga aylantiradi va "Content-Type: application/json" qo'yadi.
+    data: init.data,
   });
-  const data: any = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(res.status, data.error ?? "unknown", data.upstream != null ? String(data.upstream) : undefined);
-  return data as T;
+  return res.data;
 }
 
 export const api = {
   me: () => call<{ user: PublicUser }>("/me"),
   providers: () => call<Providers>("/auth/providers"),
   register: (email: string, password: string, name: string) =>
-    call<{ user: PublicUser }>("/auth/register", { method: "POST", body: JSON.stringify({ email, password, name }) }),
+    call<{ user: PublicUser }>("/auth/register", { method: "POST", data: ({ email, password, name }) }),
   login: (email: string, password: string) =>
-    call<{ user: PublicUser }>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }),
+    call<{ user: PublicUser }>("/auth/login", { method: "POST", data: ({ email, password }) }),
   logout: () => call<{ ok: boolean }>("/auth/logout", { method: "POST" }),
   course: () => call<{ units: UnitSummary[]; user: PublicUser | null }>("/course"),
   lesson: (id: string) => call<{ lesson: PublicLesson }>(`/lessons/${encodeURIComponent(id)}`),
@@ -97,24 +97,26 @@ export const api = {
   submitHomework: (id: string, answers: Record<string, string>) =>
     call<SubmitResult>(`/lessons/${encodeURIComponent(id)}/homework/submit`, {
       method: "POST",
-      body: JSON.stringify({ answers }),
+      data: ({ answers }),
     }),
   teacherChat: (lessonId: string, messages: { role: "user" | "teacher"; text: string }[]) =>
-    call<{ reply: string }>("/teacher/chat", { method: "POST", body: JSON.stringify({ lessonId, messages }) }),
+    call<{ reply: string }>("/teacher/chat", { method: "POST", data: ({ lessonId, messages }) }),
   teacherSession: (lessonId: string) =>
-    call<TeacherSession>("/teacher/session", { method: "POST", body: JSON.stringify({ lessonId }) }),
+    call<TeacherSession>("/teacher/session", { method: "POST", data: ({ lessonId }) }),
   submit: (id: string, answers: Record<string, string>) =>
     call<SubmitResult>(`/lessons/${encodeURIComponent(id)}/submit`, {
       method: "POST",
-      body: JSON.stringify({ answers }),
+      data: ({ answers }),
     }),
   setName: (name: string) =>
-    call<{ user: PublicUser }>("/me", { method: "PATCH", body: JSON.stringify({ name }) }),
+    call<{ user: PublicUser }>("/me", { method: "PATCH", data: ({ name }) }),
   deleteMe: () => call<{ ok: boolean }>("/me", { method: "DELETE" }),
 };
 
 export function errorText(e: unknown): string {
   if (e instanceof ApiError) {
+    if (e.code === "network") return "Internet aloqasi yo'q. Ulanishni tekshirib, qayta urinib ko'ring.";
+    if (e.code === "timeout") return "Server javob bermadi. Birozdan keyin qayta urinib ko'ring.";
     if (e.status === 429) return "Juda ko'p urinish. Birozdan keyin qayta urinib ko'ring.";
     if (e.code === "locked") return "Bu dars hali yopiq. Avval oldingi dars va uyga vazifani tugating.";
     if (e.code === "lesson_not_passed") return "Uyga vazifa dars tugagandan keyin ochiladi.";
