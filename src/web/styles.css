@@ -1,5 +1,5 @@
 :root {
-  --bg: #f6f8fc;
+  --bg: #dff3e6; /* umumiy orqa fon: och yashil (foydalanuvchi tanlovi) */
   --surface: #ffffff;
   --text: #111a2e;
   --muted: #5a6478;
@@ -20,7 +20,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0b1120;
+    --bg: #0c1f15; /* tungi rejimda to'q yashil fon */
     --surface: #131c2e;
     --text: #e8edf7;
     --muted: #98a3b8;
