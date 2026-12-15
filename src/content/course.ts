@@ -2,10 +2,21 @@ import type { Exercise, Lesson, Unit } from "./types";
 import { isCorrect, normalizeAnswer } from "./answer";
 import { PART1 } from "./part1";
 import { PART2 } from "./part2";
+import { PART3 } from "./part3";
+import { buildReview } from "./review";
 
 export { normalizeAnswer };
 
-export const COURSE: Unit[] = withIcons([...PART1, ...PART2]);
+/** 10-darsdan keyin takrorlash testi qo'yiladi (u 10-dars turgan bo'lim oxiriga tushadi). */
+function withReview(units: Unit[]): Unit[] {
+  const first10 = units.flatMap((u) => u.lessons).slice(0, 10);
+  const review = buildReview(first10);
+  return units.map((u) =>
+    u.lessons.some((x) => x.id === "l10") ? { ...u, lessons: [...u.lessons, review] } : u,
+  );
+}
+
+export const COURSE: Unit[] = withIcons(withReview([...PART1, ...PART2, ...PART3]));
 
 /** Darslar tartib bilan (ochilish tartibi shu). */
 export const LESSONS: Lesson[] = COURSE.flatMap((u) => u.lessons);
@@ -26,7 +37,7 @@ export function teacherContext(lesson: Lesson): Record<string, string> {
   return {
     lesson_title: lesson.title,
     lesson_grammar: `${lesson.grammar.topic}. ${lesson.grammar.explain.join(" ")}`.slice(0, 1500),
-    lesson_words: lesson.words.map((w) => `${w.en} (${w.uz})`).join(", ").slice(0, 800),
+    lesson_words: (lesson.words.length ? lesson.words : lesson.homework.memorize).map((w) => `${w.en} (${w.uz})`).join(", ").slice(0, 800),
   };
 }
 

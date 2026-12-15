@@ -36,6 +36,8 @@ export function HomeworkView({ lessonId, onExit, onUserUpdate }: { lessonId: str
   if (!data) return <div className="lesson"><p className="muted center">Yuklanmoqda...</p></div>;
 
   const { memorize, exercises } = data.homework;
+  // Takrorlash testining 2-qismi ham shu sahifada ochiladi — faqat matnlar boshqacha.
+  const isReview = data.kind === "review";
   const answered = exercises.filter((e) => (answers[e.id] ?? "").trim()).length;
 
   async function submit() {
@@ -60,14 +62,18 @@ export function HomeworkView({ lessonId, onExit, onUserUpdate }: { lessonId: str
       <header className="lesson-top">
         <BackButton onClick={onExit} label="Chiqish">&larr; Chiqish</BackButton>
         <div className="hw-title">
-          <span className="eyebrow">Uyga vazifa</span>
+          <span className="eyebrow">{isReview ? "2-qism: so'zlar testi" : "Uyga vazifa"}</span>
           <strong>{data.title}</strong>
         </div>
       </header>
 
       {phase === "memorize" && (
         <section className="card">
-          <p className="eyebrow">1-qadam. So'zlarni yodlang ({card + 1} / {memorize.length})</p>
+          <p className="eyebrow">1-qadam. {isReview ? "So'zlarni takrorlang" : "So'zlarni yodlang"} ({card + 1} / {memorize.length})</p>
+          {isReview && (
+            // So'zlar ko'p — tayyor bo'lgan o'quvchi kartochkalarni o'tkazib, darhol testga o'ta oladi.
+            <button className="btn btn-primary btn-block" onClick={() => setPhase("practice")}>Testga o'tish ({exercises.length} savol)</button>
+          )}
           <button
             className={`flashcard ${flipped ? "flipped" : ""}`}
             onClick={() => {
@@ -90,7 +96,7 @@ export function HomeworkView({ lessonId, onExit, onUserUpdate }: { lessonId: str
             {card + 1 < memorize.length ? (
               <button className="btn" onClick={() => { setCard(card + 1); setFlipped(false); }}>Keyingi</button>
             ) : (
-              <button className="btn btn-primary" onClick={() => setPhase("practice")}>Mashqlarga</button>
+              <button className="btn btn-primary" onClick={() => setPhase("practice")}>{isReview ? "Testga" : "Mashqlarga"}</button>
             )}
           </div>
           <details className="all-words">
@@ -104,7 +110,7 @@ export function HomeworkView({ lessonId, onExit, onUserUpdate }: { lessonId: str
 
       {phase === "practice" && (
         <section className="card">
-          <p className="eyebrow">2-qadam. Mashqlar ({answered} / {exercises.length})</p>
+          <p className="eyebrow">2-qadam. {isReview ? "Test" : "Mashqlar"} ({answered} / {exercises.length})</p>
           <p className="muted small">Hammasiga javob bering, keyin tekshirishga yuboring. Kamida 70% bo'lsa keyingi dars ochiladi.</p>
           <ol className="hw-list">
             {exercises.map((ex) => (
@@ -130,8 +136,8 @@ export function HomeworkView({ lessonId, onExit, onUserUpdate }: { lessonId: str
       {phase === "result" && result && (
         <section className="card">
           <div className="center">
-            <p className="eyebrow">Uyga vazifa natijasi</p>
-            <h1>{result.passed ? "Uyga vazifa bajarildi!" : "Yana biroz mashq qiling"}</h1>
+            <p className="eyebrow">{isReview ? "So'zlar testi natijasi" : "Uyga vazifa natijasi"}</p>
+            <h1>{result.passed ? (isReview ? "Takrorlash testi topshirildi!" : "Uyga vazifa bajarildi!") : "Yana biroz mashq qiling"}</h1>
             <p className="score">{result.score} / {result.total}</p>
             {result.passed ? <p>+{result.xpGained} XP</p> : <p className="muted">Keyingi dars uchun kamida 70% kerak.</p>}
           </div>

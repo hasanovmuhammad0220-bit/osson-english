@@ -15,7 +15,8 @@ export function CourseHero({ userName, done, total, current }: Props) {
   // Navbatdagi dars tugagan bo'lsa — uning uyga vazifasiga, aks holda darsning o'ziga yuboramiz.
   const href = current ? (current.completed ? `#/homework/${current.id}` : `#/lesson/${current.id}`) : null;
   const label = !current ? null : done === 0 && !current.completed ? "Birinchi darsni boshlash"
-    : current.completed ? "Uyga vazifani bajarish" : "Davom etish";
+    : current.completed ? (current.kind === "review" ? "So'zlar testini topshirish" : "Uyga vazifani bajarish")
+    : current.kind === "review" ? "Takrorlash testini boshlash" : "Davom etish";
 
   return (
     // Yorug' (light) kartochka: tepada jonli rasm-banner, pastda matn va tugmalar.

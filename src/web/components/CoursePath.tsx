@@ -42,7 +42,9 @@ export function CoursePath({ units, userName, unitId }: { units: UnitSummary[]; 
         <ol className="relative m-0 flex list-none flex-col gap-4 p-0 before:absolute before:top-6 before:bottom-6 before:left-6 before:w-0.5 before:-translate-x-1/2 before:bg-line before:content-['']">
           {unit.lessons.map((l) => {
             const state: LessonState = isFinished(l) ? "done" : l.unlocked ? "open" : "locked";
-            return <LessonNode key={l.id} lesson={l} number={all.indexOf(l) + 1} state={state} isCurrent={current?.id === l.id} />;
+            // Dars raqami: takrorlash testlari sanalmaydi (11-dars test qo'shilgandan keyin ham 11-dars bo'lib qoladi).
+            const number = all.slice(0, all.indexOf(l) + 1).filter((x) => x.kind !== "review").length;
+            return <LessonNode key={l.id} lesson={l} number={number} state={state} isCurrent={current?.id === l.id} />;
           })}
         </ol>
       </section>

@@ -69,6 +69,8 @@ export interface Homework {
 
 export interface Lesson {
   id: string;
+  /** "review" — takrorlash testi: yangi so'z yo'q, 1-qism grammatika testi, 2-qism (homework) so'zlar testi. */
+  kind?: "review";
   /** true bo'lsa darsda 26 harfli alifbo bosqichi ko'rsatiladi. */
   alphabet?: boolean;
   title: string;

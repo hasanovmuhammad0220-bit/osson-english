@@ -56,8 +56,8 @@ const submitHomework = (cookie: string, i: number, answers = homeworkAnswers(i))
 
 describe("content", () => {
   it("has 10 foundation lessons plus grammar lessons, each with grammar, words, exercises and homework", () => {
-    expect(LESSONS.length).toBeGreaterThanOrEqual(16);
-    for (const lesson of LESSONS) {
+    expect(LESSONS.filter((l) => l.kind !== "review").length).toBeGreaterThanOrEqual(26);
+    for (const lesson of LESSONS.filter((l) => l.kind !== "review")) {
       expect(lesson.grammar.explain.length).toBeGreaterThan(0);
       expect(lesson.grammar.examples.length).toBeGreaterThan(0);
       expect(lesson.words.length).toBeGreaterThanOrEqual(6);
@@ -69,7 +69,7 @@ describe("content", () => {
 
   it("after lesson 10, homework gives at least 20 words that are new to the course", () => {
     const seen = new Set<string>();
-    LESSONS.forEach((lesson, i) => {
+    LESSONS.filter((l) => l.kind !== "review").forEach((lesson, i) => {
       const fresh = lesson.homework.memorize.filter((w) => !seen.has(w.en.toLowerCase()));
       if (i >= 10) {
         expect(lesson.homework.memorize.length, lesson.id).toBeGreaterThanOrEqual(20);
@@ -80,6 +80,23 @@ describe("content", () => {
     });
   });
 
+  it("puts a review test right after lesson 10 covering all words of lessons 1-10", () => {
+    const i = LESSONS.findIndex((l) => l.id === "r1");
+    expect(LESSONS[i - 1].id).toBe("l10");
+    expect(LESSONS[i + 1].id).toBe("l11");
+    const review = LESSONS[i];
+    expect(review.kind).toBe("review");
+    expect(review.exercises.length).toBeGreaterThanOrEqual(20);
+    const words = new Set(LESSONS.slice(0, 10).flatMap((l) => [...l.words, ...l.homework.memorize]).map((w) => w.en.toLowerCase()));
+    expect(review.homework.memorize.map((w) => w.en.toLowerCase()).sort()).toEqual([...words].sort());
+    // Har bir so'zga bitta savol.
+    expect(review.homework.exercises.length).toBe(words.size);
+    const asked = new Set(review.homework.exercises.map((e) =>
+      e.type === "listen" ? e.audio : e.type === "write" ? e.answer : e.type === "choice" && e.prompt.includes("inglizcha") ? e.answer : e.prompt.match(/^"(.+)" so'zining/)?.[1],
+    ).map((s) => s?.toLowerCase()));
+    expect([...words].filter((w) => !asked.has(w))).toEqual([]);
+  });
+
   it("lesson 1 includes the 26-letter alphabet with 5 vowels", () => {
     expect(LESSONS[0].alphabet).toBe(true);
     expect(ALPHABET.map((l) => l.upper).join("")).toBe("ABCDEFGHIJKLMNOPQRSTUVWXYZ");
@@ -87,7 +104,7 @@ describe("content", () => {
   });
 
   it("every word and grammar example has a 3D image", () => {
-    for (const lesson of LESSONS) {
+    for (const lesson of LESSONS.filter((l) => l.kind !== "review")) {
       for (const w of [...lesson.words, ...lesson.homework.memorize]) {
         expect(w.icon && ICONS_3D[w.icon], `${lesson.id}: ${w.en}`).toBeTruthy();
       }
@@ -102,7 +119,7 @@ describe("content", () => {
         expect(ids.has(ex.id), ex.id).toBe(false);
         ids.add(ex.id);
         if (ex.type === "order") {
-          expect([...ex.words].sort().join(" "), ex.id).toBe(ex.answer.split(" ").sort().join(" "));
+          expect(ex.words.join(" ").split(" ").sort().join(" "), ex.id).toBe(ex.answer.split(" ").sort().join(" "));
         } else if (ex.type === "choice" || ex.type === "listen") {
           expect(ex.options, ex.id).toContain(ex.answer);
           expect(new Set(ex.options).size, ex.id).toBe(ex.options.length);
@@ -417,6 +434,24 @@ describe("homework", () => {
     const course: any = await (await req("/api/course", { cookie })).json();
     const flat = course.units.flatMap((u: any) => u.lessons);
     expect(flat.every((l: any) => l.completed && l.homeworkDone)).toBe(true);
+  });
+
+  it("lesson 11 opens only after both parts of the review test are passed", async () => {
+    const cookie = await newSession("9.9.9.9");
+    const r = LESSONS.findIndex((l) => l.id === "r1");
+    for (let i = 0; i < r; i++) {
+      await submitLesson(cookie, i);
+      await submitHomework(cookie, i);
+    }
+    expect((await req(`/api/lessons/l11`, { cookie })).status).toBe(403);
+    expect((await submitLesson(cookie, r)).status).toBe(200);
+    const hw: any = await (await req(`/api/lessons/r1/homework`, { cookie })).json();
+    expect(hw.kind).toBe("review");
+    expect(hw.homework.exercises.every((e: any) => !("answer" in e))).toBe(true);
+    expect((await req(`/api/lessons/l11`, { cookie })).status).toBe(403);
+    const res: any = await (await submitHomework(cookie, r)).json();
+    expect(res.nextLessonId).toBe("l11");
+    expect((await req(`/api/lessons/l11`, { cookie })).status).toBe(200);
   });
 
   it("isolates progress between users", async () => {

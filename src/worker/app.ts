@@ -125,9 +125,13 @@ const lessonPassed = (p?: ProgressRow) => !!p && enough(p.best_score, p.total);
 const homeworkPassed = (p?: ProgressRow) =>
   !!p && p.hw_best !== null && p.hw_total !== null && enough(p.hw_best, p.hw_total);
 
-/** Dars ochiq: birinchi dars, yoki oldingi dars VA uning uyga vazifasi o'tilgan bo'lsa. */
+/**
+ * Dars ochiq: birinchi dars, yoki oldingi dars VA uning uyga vazifasi o'tilgan bo'lsa.
+ * Kursga yangi bosqich (masalan takrorlash testi) qo'shilganda, o'quvchi allaqachon boshlagan dars yopilib qolmaydi.
+ */
 function isUnlocked(index: number, progress: Map<string, ProgressRow>): boolean {
   if (index === 0) return true;
+  if (progress.has(LESSONS[index].id)) return true;
   const prev = progress.get(LESSONS[index - 1].id);
   return lessonPassed(prev) && homeworkPassed(prev);
 }
@@ -406,6 +410,7 @@ app.get("/course", async (c) => {
       const i = index++;
       return {
         id: lesson.id,
+        ...(lesson.kind ? { kind: lesson.kind } : {}),
         title: lesson.title,
         goal: lesson.goal,
         unlocked: isUnlocked(i, progress),
@@ -472,7 +477,7 @@ app.get("/lessons/:id/homework", requireUser, async (c) => {
   const r = await loadOpenLesson(c, c.req.param("id") ?? "");
   if ("error" in r) return r.error;
   if (!lessonPassed(r.prev)) return c.json({ error: "lesson_not_passed" }, 403);
-  return c.json({ lessonId: r.lesson.id, title: r.lesson.title, homework: publicHomework(r.lesson) });
+  return c.json({ lessonId: r.lesson.id, kind: r.lesson.kind, title: r.lesson.title, homework: publicHomework(r.lesson) });
 });
 
 app.post("/lessons/:id/homework/submit", requireUser, async (c) => {
