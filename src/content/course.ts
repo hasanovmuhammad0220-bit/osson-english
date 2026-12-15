@@ -3,17 +3,21 @@ import { isCorrect, normalizeAnswer } from "./answer";
 import { PART1 } from "./part1";
 import { PART2 } from "./part2";
 import { PART3 } from "./part3";
-import { buildReview } from "./review";
+import { REVIEWS, buildReview } from "./review";
 
 export { normalizeAnswer };
 
-/** 10-darsdan keyin takrorlash testi qo'yiladi (u 10-dars turgan bo'lim oxiriga tushadi). */
+/** Takrorlash testlari (REVIEWS) o'z darsidan keyin, o'sha dars turgan bo'lim oxiriga qo'yiladi. */
 function withReview(units: Unit[]): Unit[] {
-  const first10 = units.flatMap((u) => u.lessons).slice(0, 10);
-  const review = buildReview(first10);
-  return units.map((u) =>
-    u.lessons.some((x) => x.id === "l10") ? { ...u, lessons: [...u.lessons, review] } : u,
-  );
+  const lessons = units.flatMap((u) => u.lessons);
+  return units.map((u) => {
+    const out = [...u.lessons];
+    for (const spec of REVIEWS) {
+      const at = out.findIndex((x) => x.id === spec.after);
+      if (at !== -1) out.splice(at + 1, 0, buildReview(spec, lessons.slice(spec.from - 1, spec.to)));
+    }
+    return { ...u, lessons: out };
+  });
 }
 
 export const COURSE: Unit[] = withIcons(withReview([...PART1, ...PART2, ...PART3]));

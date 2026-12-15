@@ -29,6 +29,7 @@
 
 - 10-darsdan keyin takrorlash testi (r1): 1-qism 25 ta grammatika savoli (1–10-darslar), 2-qism 1–10-darslardagi barcha 105 so'z (har so'zga bitta savol, javobni server tekshiradi). Ikkala qismdan 70% olinsa 11-dars ochiladi. Testga dars raqami berilmaydi.
 - Yangi 10 dars (17–26), 2 ta yangi bo'lim: Present Continuous, me / him / them, at / on / in va oylar, some / any, was / were, Past Simple (-ed, noto'g'ri fe'llar, did / didn't), going to. 34 ta yangi 3D rasm.
+- 26-darsdan keyin katta takrorlash testi (r3): 1–26-darslar, 56 ta grammatika savoli va barcha 446 so'z (egasining talabi). So'rov hajmi chegarasi 64 KB ga ko'tarildi.
 - Allaqachon boshlangan dars yangi bosqich qo'shilganda yopilib qolmaydi.
 
 ## Keyingi qadamlar
