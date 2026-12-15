@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, errorText, type PublicLesson, type PublicUser, type SubmitResult } from "../api";
 import type { Exercise, Word } from "../../content/types";
 import { isCorrect } from "../../content/answer";
-import { speak, speechSupported } from "../speech";
+import { speak, speechSupported, stopSpeaking } from "../speech";
 import { TeacherChat } from "./TeacherChat";
 import { WordIcon } from "./WordIcon";
 import { Alphabet } from "./Alphabet";
@@ -230,22 +230,83 @@ export function LessonPlayer({ lessonId, onExit, onUserUpdate }: Props) {
   );
 }
 
+/** Ikki so'z orasidagi kichik pauza (ms), o'quvchi takrorlab olishi uchun. */
+const PAUSE_BETWEEN_WORDS = 900;
+
 export function WordList({ words }: { words: Word[] }) {
+  // playing: hozir qaysi so'z aytilyapti (raqami). null = hech narsa aytilmayapti.
+  const [playing, setPlaying] = useState<number | null>(null);
+  // useRef: qayta chizishni (render) chaqirmaydigan "xotira qutisi".
+  // Har bir "Hammasini tinglash" bosilganda yangi raqam olinadi; eski sikl buni ko'rib to'xtaydi.
+  const runId = useRef(0);
+  const itemRefs = useRef<(HTMLLIElement | null)[]>([]);
+
+  // Sahifadan chiqib ketilsa (komponent o'chsa) ovozni to'xtatamiz.
+  useEffect(() => () => {
+    runId.current++;
+    stopSpeaking();
+  }, []);
+
+  function stop() {
+    runId.current++;
+    stopSpeaking();
+    setPlaying(null);
+  }
+
+  async function playAll() {
+    const id = ++runId.current;
+    for (let i = 0; i < words.length; i++) {
+      if (runId.current !== id) return; // boshqa tugma bosildi — to'xtaymiz
+      setPlaying(i);
+      itemRefs.current[i]?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      await speak(words[i].en); // so'z aytilib bo'lguncha kutamiz
+      await new Promise((r) => setTimeout(r, PAUSE_BETWEEN_WORDS));
+    }
+    if (runId.current === id) setPlaying(null);
+  }
+
+  function playOne(i: number) {
+    runId.current++; // "hammasini" rejimi bo'lsa to'xtatadi
+    setPlaying(null);
+    speak(words[i].en);
+  }
+
+  const isPlaying = playing !== null;
+
   return (
-    <ul className="words">
-      {words.map((w) => (
-        <li key={w.en} className="word">
-          <WordIcon icon={w.icon} />
-          <div className="word-text">
-            <strong lang="en">{w.en}</strong>
-            <span className="muted small">[{w.say}] &middot; {w.uz}</span>
-          </div>
-          <button className="sound-btn" onClick={() => speak(w.en)} aria-label={`${w.en} so'zini eshitish`}>
-            <SpeakerIcon />
-          </button>
-        </li>
-      ))}
-    </ul>
+    <>
+      {speechSupported && words.length > 1 && (
+        <button
+          className={`btn btn-block play-all${isPlaying ? " active" : ""}`}
+          onClick={isPlaying ? stop : playAll}
+          aria-pressed={isPlaying}
+        >
+          {isPlaying ? (
+            <>&#9632; To'xtatish ({playing + 1}/{words.length})</>
+          ) : (
+            <><SpeakerIcon /> Hammasini tinglash</>
+          )}
+        </button>
+      )}
+      <ul className="words">
+        {words.map((w, i) => (
+          <li
+            key={w.en}
+            ref={(el) => { itemRefs.current[i] = el; }}
+            className={`word${playing === i ? " playing" : ""}`}
+          >
+            <WordIcon icon={w.icon} />
+            <div className="word-text">
+              <strong lang="en">{w.en}</strong>
+              <span className="muted small">[{w.say}] &middot; {w.uz}</span>
+            </div>
+            <button className="sound-btn" onClick={() => playOne(i)} aria-label={`${w.en} so'zini eshitish`}>
+              <SpeakerIcon />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
