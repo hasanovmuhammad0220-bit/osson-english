@@ -51,13 +51,16 @@ export function LessonPlayer({ lessonId, onExit, onUserUpdate }: Props) {
   }
   if (!lesson) return <div className="lesson"><p className="muted center">Yuklanmoqda...</p></div>;
 
+  // Takrorlash testi: yangi so'zlar bosqichi yo'q (so'zlar 2-qismda — so'zlar testida).
+  const isReview = lesson.kind === "review";
   const exCount = lesson.exercises.length;
   const extra = lesson.alphabet ? 1 : 0;
-  const steps = exCount + 3 + extra;
+  const wordsStep = isReview ? 0 : 1;
+  const steps = exCount + 2 + wordsStep + extra;
   const stepNo =
     phase.kind === "intro" ? 0 : phase.kind === "alphabet" ? 1 : phase.kind === "grammar" ? 1 + extra
       : phase.kind === "words" ? 2 + extra
-      : phase.kind === "exercise" ? 3 + extra + phase.index : steps;
+      : phase.kind === "exercise" ? 2 + wordsStep + extra + phase.index : steps;
   const pct = (stepNo / steps) * 100;
 
   async function finish() {
@@ -92,7 +95,21 @@ export function LessonPlayer({ lessonId, onExit, onUserUpdate }: Props) {
         </button>
       </header>
 
-      {phase.kind === "intro" && (
+      {phase.kind === "intro" && isReview && (
+        <section className="card">
+          <p className="eyebrow">Takrorlash testi</p>
+          <h1>{lesson.title}</h1>
+          <p className="goal"><strong>Maqsad:</strong> {lesson.goal}</p>
+          <ol className="plan">
+            <li>Grammatika: 1–10-darslarning qisqa takrori</li>
+            <li>1-qism: {exCount} ta grammatika savoli</li>
+            <li>2-qism: so'zlar testi (1–10-darslardagi barcha so'zlar)</li>
+          </ol>
+          <button className="btn btn-primary btn-block" onClick={() => setPhase({ kind: "grammar" })}>Boshlash</button>
+        </section>
+      )}
+
+      {phase.kind === "intro" && !isReview && (
         <section className="card">
           <p className="eyebrow">Yangi dars</p>
           <h1>{lesson.title}</h1>
@@ -125,7 +142,7 @@ export function LessonPlayer({ lessonId, onExit, onUserUpdate }: Props) {
 
       {phase.kind === "grammar" && (
         <section className="card">
-          <p className="eyebrow">Grammatika</p>
+          <p className="eyebrow">{isReview ? "Takrorlash" : "Grammatika"}</p>
           <h1>{lesson.grammar.topic}</h1>
           {lesson.grammar.image && <img className="grammar-img" src={lesson.grammar.image} alt="" />}
           <div className="tip">
@@ -150,7 +167,9 @@ export function LessonPlayer({ lessonId, onExit, onUserUpdate }: Props) {
               <ChatIcon /> Ustoz tushuntirsin
             </button>
           </div>
-          <button className="btn btn-primary btn-block" onClick={() => setPhase({ kind: "words" })}>So'zlarga o'tish</button>
+          <button className="btn btn-primary btn-block" onClick={() => setPhase(isReview ? { kind: "exercise", index: 0, checked: false } : { kind: "words" })}>
+            {isReview ? "Testni boshlash" : "So'zlarga o'tish"}
+          </button>
         </section>
       )}
 
@@ -188,17 +207,17 @@ export function LessonPlayer({ lessonId, onExit, onUserUpdate }: Props) {
 
       {phase.kind === "result" && (
         <section className="card center">
-          <p className="eyebrow">Dars tugadi</p>
+          <p className="eyebrow">{isReview ? "1-qism tugadi" : "Dars tugadi"}</p>
           <h1>{phase.result.passed ? "Ajoyib natija!" : "Yana bir bor urinib ko'ring"}</h1>
           <p className="score">{phase.result.score} / {phase.result.total}</p>
           {phase.result.passed ? (
             <p>+{phase.result.xpGained} XP &middot; Seriya: {phase.result.user.streak} kun</p>
           ) : (
-            <p className="muted">Uyga vazifa ochilishi uchun kamida 70% to'g'ri javob kerak.</p>
+            <p className="muted">{isReview ? "2-qism (so'zlar testi)" : "Uyga vazifa"} ochilishi uchun kamida 70% to'g'ri javob kerak.</p>
           )}
           <div className="stack">
             {phase.result.homeworkUnlocked && (
-              <a className="btn btn-primary btn-block" href={`#/homework/${lesson.id}`}>Uyga vazifaga o'tish</a>
+              <a className="btn btn-primary btn-block" href={`#/homework/${lesson.id}`}>{isReview ? "2-qism: so'zlar testiga o'tish" : "Uyga vazifaga o'tish"}</a>
             )}
             <button className="btn btn-block" onClick={restart}>Qayta ishlash</button>
             <button className="btn btn-block" onClick={onExit}>Bosh sahifa</button>

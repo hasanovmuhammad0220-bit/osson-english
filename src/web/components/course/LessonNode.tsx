@@ -18,8 +18,9 @@ const nodeStyle: Record<LessonState, string> = {
 };
 
 export function LessonNode({ lesson: l, number, state, isCurrent }: Props) {
+  const isReview = l.kind === "review";
   const subtitle = state === "locked" ? "Oldingi dars va uyga vazifani tugating"
-    : l.bestScore !== null ? `Dars natijasi: ${l.bestScore}/${l.total}` : l.goal;
+    : l.bestScore !== null ? `${isReview ? "1-qism" : "Dars"} natijasi: ${l.bestScore}/${l.total}` : l.goal;
 
   const card = (
     <>
@@ -32,7 +33,7 @@ export function LessonNode({ lesson: l, number, state, isCurrent }: Props) {
     // relative + z-10: belgi chiziq (CoursePath'dagi vertikal chiziq) ustida turishi uchun
     <li className="relative z-10 flex items-start gap-4">
       <span aria-hidden="true" className={`flex size-12 shrink-0 items-center justify-center rounded-full text-lg font-extrabold shadow-sm ring-4 ring-bg ${nodeStyle[state]} ${isCurrent ? "outline-4 outline-brand-soft" : ""}`}>
-        {state === "done" ? "✓" : state === "locked" ? <LockIcon /> : number}
+        {state === "done" ? "✓" : state === "locked" ? <LockIcon /> : isReview ? "✎" : number}
       </span>
 
       <div className="min-w-0 flex-1">
@@ -42,7 +43,7 @@ export function LessonNode({ lesson: l, number, state, isCurrent }: Props) {
         ) : (
           <a href={`#/lesson/${l.id}`}
             className={`block rounded-2xl border bg-surface p-4 no-underline shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-3 focus-visible:outline-brand ${isCurrent ? "border-brand border-2" : "border-line"}`}>
-            {isCurrent && <span className="mb-1 inline-block rounded-full bg-brand-soft px-2 py-0.5 text-xs font-bold text-brand-strong">Hozirgi dars</span>}
+            {isCurrent && <span className="mb-1 inline-block rounded-full bg-brand-soft px-2 py-0.5 text-xs font-bold text-brand-strong">{isReview ? "Hozirgi test" : "Hozirgi dars"}</span>}
             {card}
           </a>
         )}
@@ -51,7 +52,9 @@ export function LessonNode({ lesson: l, number, state, isCurrent }: Props) {
         {l.completed && (
           <a href={`#/homework/${l.id}`}
             className={`mt-2 inline-block rounded-full px-3 py-1 text-sm font-semibold no-underline ${l.homeworkDone ? "bg-ok-soft text-ok" : "bg-accent/15 text-amber-700 dark:text-amber-300"}`}>
-            {l.homeworkDone ? `Uyga vazifa: ${l.homeworkBest}/${l.homeworkTotal}` : "Uyga vazifa kutilmoqda →"}
+            {isReview
+              ? (l.homeworkDone ? `So'zlar testi: ${l.homeworkBest}/${l.homeworkTotal}` : "2-qism: so'zlar testi →")
+              : (l.homeworkDone ? `Uyga vazifa: ${l.homeworkBest}/${l.homeworkTotal}` : "Uyga vazifa kutilmoqda →")}
           </a>
         )}
       </div>

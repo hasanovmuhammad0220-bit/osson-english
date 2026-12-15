@@ -7,6 +7,8 @@ export type PublicExercise = Exercise extends infer E ? (E extends Exercise ? Om
 
 export interface HomeworkData {
   lessonId: string;
+  /** "review" bo'lsa — bu takrorlash testining 2-qismi (so'zlar testi). */
+  kind?: "review";
   title: string;
   homework: { memorize: Word[]; exercises: PublicExercise[] };
 }
@@ -32,6 +34,8 @@ export interface Providers {
 
 export interface LessonSummary {
   id: string;
+  /** "review" — takrorlash testi (dars raqami berilmaydi). */
+  kind?: "review";
   title: string;
   goal: string;
   unlocked: boolean;
