@@ -154,6 +154,12 @@ a.path-link:hover { border-color: var(--brand); }
   flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0;
   background: var(--brand-soft); color: var(--brand); cursor: pointer; display: grid; place-items: center;
 }
+/* "Hammasini tinglash" tugmasi va hozir aytilayotgan so'z */
+.play-all { margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: var(--brand-soft); color: var(--brand); border-color: transparent; font-weight: 600; }
+.play-all.active { background: var(--brand); color: #fff; }
+.word { transition: border-color .2s, background .2s, transform .2s; }
+.word.playing { border-color: var(--brand); background: var(--brand-soft); transform: scale(1.02); }
 .sound-big { background: var(--brand-soft); color: var(--brand); border-color: transparent; }
 
 .options { display: grid; gap: 10px; margin-top: 16px; }

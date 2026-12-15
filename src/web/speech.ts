@@ -16,8 +16,9 @@ function pickVoice(): SpeechSynthesisVoice | undefined {
   );
 }
 
-function browserSpeak(text: string, slow: boolean): void {
-  if (!("speechSynthesis" in window)) return;
+/** Brauzer ovozi. Gapirib bo'lganda Promise yakunlanadi (ketma-ket o'qish uchun kerak). */
+function browserSpeak(text: string, slow: boolean): Promise<void> {
+  if (!("speechSynthesis" in window)) return Promise.resolve();
   const synth = window.speechSynthesis;
   synth.cancel();
   const u = new SpeechSynthesisUtterance(text);
@@ -25,7 +26,22 @@ function browserSpeak(text: string, slow: boolean): void {
   u.rate = slow ? 0.55 : 0.9;
   const voice = pickVoice();
   if (voice) u.voice = voice;
-  synth.speak(u);
+  return new Promise((resolve) => {
+    // Ba'zi brauzerlarda "onend" kelmay qoladi, shuning uchun 5 soniyalik zaxira taymer.
+    const timer = window.setTimeout(resolve, 5000);
+    u.onend = u.onerror = () => {
+      window.clearTimeout(timer);
+      resolve();
+    };
+    synth.speak(u);
+  });
+}
+
+/** Hozir yangrayotgan ovozni darhol to'xtatadi. */
+export function stopSpeaking(): void {
+  current?.pause();
+  current = null;
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
 }
 
 /** Audio ijro etiladi; tugaganda (yoki xatoda) Promise yakunlanadi. */
@@ -37,10 +53,11 @@ function play(key: string, fallback: string, slow: boolean): Promise<void> {
   current = audio;
   return new Promise((resolve) => {
     const fail = () => {
-      if (current === audio) browserSpeak(fallback, slow);
-      resolve();
+      if (current === audio) browserSpeak(fallback, slow).then(resolve);
+      else resolve();
     };
     audio.onended = () => resolve();
+    audio.onpause = () => resolve(); // to'xtatilganda ham kutish tugasin
     audio.onerror = fail;
     audio.play().catch(fail);
   });
