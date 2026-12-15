@@ -58,7 +58,8 @@ const LOGIN_LIMIT_PER_IP_HOUR = 30;
 const LOGIN_LIMIT_PER_EMAIL_HOUR = 10;
 const OAUTH_COOKIE = "osson_oauth";
 export const TEACHER_SESSIONS_PER_DAY = 15;
-const MAX_BODY_BYTES = 16 * 1024;
+// 26-darsdan keyingi so'zlar testida 446 ta javob bor, shuning uchun 64 KB (har javob baribir 200 belgi bilan cheklangan).
+const MAX_BODY_BYTES = 64 * 1024;
 
 export const app = new Hono<Vars>().basePath("/api");
 

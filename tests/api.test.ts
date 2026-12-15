@@ -80,14 +80,17 @@ describe("content", () => {
     });
   });
 
-  it("puts a review test right after lesson 10 covering all words of lessons 1-10", () => {
-    const i = LESSONS.findIndex((l) => l.id === "r1");
-    expect(LESSONS[i - 1].id).toBe("l10");
-    expect(LESSONS[i + 1].id).toBe("l11");
+  it.each([
+    ["r1", "l10", 0, 10],
+    ["r3", "l26", 0, 26],
+  ] as const)("puts review %s right after %s, covering every word of its lessons", (id, after, from, to) => {
+    const i = LESSONS.findIndex((l) => l.id === id);
+    expect(LESSONS[i - 1].id).toBe(after);
     const review = LESSONS[i];
     expect(review.kind).toBe("review");
     expect(review.exercises.length).toBeGreaterThanOrEqual(20);
-    const words = new Set(LESSONS.slice(0, 10).flatMap((l) => [...l.words, ...l.homework.memorize]).map((w) => w.en.toLowerCase()));
+    const own = LESSONS.filter((l) => l.kind !== "review").slice(from, to);
+    const words = new Set(own.flatMap((l) => [...l.words, ...l.homework.memorize]).map((w) => w.en.toLowerCase()));
     expect(review.homework.memorize.map((w) => w.en.toLowerCase()).sort()).toEqual([...words].sort());
     // Har bir so'zga bitta savol.
     expect(review.homework.exercises.length).toBe(words.size);
