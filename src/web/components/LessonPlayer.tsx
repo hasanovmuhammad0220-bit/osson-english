@@ -9,6 +9,7 @@ import { WordIcon } from "./WordIcon";
 import { Alphabet } from "./Alphabet";
 import { BackButton } from "./ui/BackButton";
 import { queryKeys } from "../queryClient";
+import { mixExercises } from "../shuffle";
 
 type Phase =
   | { kind: "intro" }
@@ -32,7 +33,18 @@ export function LessonPlayer({ lessonId, onExit, onUserUpdate }: Props) {
     queryKey: queryKeys.lesson(lessonId), // keshdagi nomi: ["lesson", "l01"]
     queryFn: async () => (await api.lesson(lessonId)).lesson, // ma'lumotni qanday olish
   });
-  const lesson: PublicLesson | undefined = lessonQuery.data;
+  // Har kirishda (va "Qayta ishlash"da) mashqlar yangidan aralashtiriladi.
+  // `round` o'zgarsa useMemo qayta ishlaydi va yangi tartib chiqadi.
+  const [round, setRound] = useState(0);
+  const lesson: PublicLesson | undefined = useMemo(
+    () =>
+      lessonQuery.data && {
+        ...lessonQuery.data,
+        exercises: mixExercises(lessonQuery.data.exercises, `mix:lesson:${lessonQuery.data.id}`),
+      },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [lessonQuery.data, round],
+  );
   // Javobni yuborishdagi xato alohida saqlanadi (bu "olish" emas, "yuborish" — u keyingi darslarda useMutation bo'ladi).
   const [submitError, setSubmitError] = useState<string | null>(null);
   const error = lessonQuery.error ? errorText(lessonQuery.error) : submitError;
@@ -77,6 +89,7 @@ export function LessonPlayer({ lessonId, onExit, onUserUpdate }: Props) {
   }
 
   function restart() {
+    setRound((r) => r + 1); // qayta ishlashda ham savollar boshqa tartibda
     setAnswers({});
     setPhase({ kind: "exercise", index: 0, checked: false });
   }
@@ -187,7 +200,7 @@ export function LessonPlayer({ lessonId, onExit, onUserUpdate }: Props) {
 
       {phase.kind === "exercise" && (
         <ExerciseView
-          key={lesson.exercises[phase.index].id}
+          key={`${round}:${lesson.exercises[phase.index].id}`}
           exercise={lesson.exercises[phase.index]}
           number={phase.index + 1}
           count={exCount}

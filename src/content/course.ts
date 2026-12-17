@@ -50,12 +50,12 @@ export const QUIZ_WORDS = 20;
 
 /**
  * Uy vazifasi so'zlari — ustoz so'rashi uchun.
- * Oddiy darsda hammasi (10–20 ta); takrorlash testida (105 yoki 446 ta) tasodifiy 20 tasi.
+ * Oddiy darsda hammasi (10–20 ta), takrorlash testida (105 yoki 446 ta) tasodifiy 20 tasi — har safar aralash tartibda.
  * `random` testlarda natijani bir xil qilish uchun almashtiriladi.
  */
 export function homeworkQuizWords(lesson: Lesson, random: () => number = Math.random) {
   const all = lesson.homework.memorize;
-  if (all.length <= QUIZ_WORDS) return all;
+  // Har safar aralashtiramiz: ustoz so'zlarni har gal boshqa tartibda so'raydi.
   // Fisher–Yates aralashtirish: har so'zning tanlanish ehtimoli teng.
   const copy = [...all];
   for (let i = copy.length - 1; i > 0; i--) {
