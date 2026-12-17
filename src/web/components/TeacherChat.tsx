@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ApiError, api, errorText } from "../api";
+import { ApiError, api, errorText, type TeacherFocus } from "../api";
 import { BackButton } from "./ui/BackButton";
 import { TeacherBanner } from "./teacher/TeacherBanner";
 
@@ -27,7 +27,14 @@ const WORKLETS = {
  * AI ustoz bilan matnli chat. Ulanish serverdan olingan bir martalik signed URL orqali:
  * ElevenLabs API kaliti brauzerga hech qachon tushmaydi.
  */
-export function TeacherChat({ lessonId, onClose, starter }: { lessonId: string; onClose: () => void; starter?: string }) {
+export function TeacherChat({ lessonId, onClose, starter, focus }: {
+  lessonId: string;
+  onClose: () => void;
+  /** Suhbat ochilishi bilan o'quvchi nomidan yuboriladigan birinchi xabar. */
+  starter?: string;
+  /** "homework" bo'lsa ustoz uy vazifasi so'zlarini birma-bir so'raydi. */
+  focus?: TeacherFocus;
+}) {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +62,7 @@ export function TeacherChat({ lessonId, onClose, starter }: { lessonId: string; 
     (async () => {
       setStatus("connecting");
       try {
-        const session = await api.teacherSession(lessonId);
+        const session = await api.teacherSession(lessonId, focus);
         const { Conversation } = await import("@elevenlabs/client");
         const voice = mode === "voice";
         const c = await Conversation.startSession({
@@ -102,7 +109,7 @@ export function TeacherChat({ lessonId, onClose, starter }: { lessonId: string; 
       conv.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lessonId, mode]);
+  }, [lessonId, mode, focus]);
 
   function switchMode(next: Mode) {
     if (next === mode) return;
@@ -133,7 +140,7 @@ export function TeacherChat({ lessonId, onClose, starter }: { lessonId: string; 
       setWaiting(true);
       setError(null);
       try {
-        const { reply } = await api.teacherChat(lessonId, next.slice(-20));
+        const { reply } = await api.teacherChat(lessonId, next.slice(-20), focus);
         setMsgs((m) => [...m, { role: "teacher", text: reply }]);
       } catch (e) {
         if (e instanceof ApiError && e.code === "vip_required") setVipNeeded(true);
@@ -157,6 +164,7 @@ export function TeacherChat({ lessonId, onClose, starter }: { lessonId: string; 
           <div>
             <strong>Ustoz</strong>
             <span className="muted small">
+              {focus === "homework" && !vipNeeded && status === "ready" ? "So'zlarni so'rayapti · " : ""}
               {vipNeeded ? "Faqat VIP" : status === "connecting" ? "Ulanmoqda..."
                 : status === "ready" ? (mode === "voice" ? (speaking ? "Gapirmoqda..." : "Tinglayapti, gapiring") : "Onlayn")
                 : status === "ended" ? "Suhbat tugadi" : ""}

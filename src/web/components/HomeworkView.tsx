@@ -1,11 +1,18 @@
 import { useEffect, useState } from "react";
 import { api, errorText, type HomeworkData, type PublicUser, type SubmitResult } from "../api";
 import { speak } from "../speech";
-import { ExerciseInput, ExercisePrompt, SpeakerIcon } from "./LessonPlayer";
+import { ChatIcon, ExerciseInput, ExercisePrompt, SpeakerIcon } from "./LessonPlayer";
+import { TeacherChat } from "./TeacherChat";
 import { WordIcon } from "./WordIcon";
 import { BackButton } from "./ui/BackButton";
 
 type Phase = "memorize" | "practice" | "result";
+
+/**
+ * Ustoz ochilganda o'quvchi nomidan yuboriladigan birinchi xabar.
+ * Ovozli ustoz ham, yozma ustoz ham shu xabardan nima qilishni tushunadi.
+ */
+const QUIZ_STARTER = "Uy vazifasidagi so'zlarni mendan birma-bir so'rang. Oxirida natijamni ayting.";
 
 /**
  * Uyga vazifa: 1) so'zlarni kartochkalar bilan yodlash, 2) javobi ko'rinmaydigan mashqlar.
@@ -20,6 +27,8 @@ export function HomeworkView({ lessonId, onExit, onUserUpdate }: { lessonId: str
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [result, setResult] = useState<SubmitResult | null>(null);
   const [busy, setBusy] = useState(false);
+  // true bo'lsa ustoz oynasi ochiq: u uy vazifasi so'zlarini so'raydi.
+  const [quizOpen, setQuizOpen] = useState(false);
 
   useEffect(() => {
     api.homework(lessonId).then(setData).catch((e) => setError(errorText(e)));
@@ -65,6 +74,9 @@ export function HomeworkView({ lessonId, onExit, onUserUpdate }: { lessonId: str
           <span className="eyebrow">{isReview ? "2-qism: so'zlar testi" : "Uyga vazifa"}</span>
           <strong>{data.title}</strong>
         </div>
+        <button className="teacher-fab" onClick={() => setQuizOpen(true)} aria-label="Ustoz so'zlarni so'rasin">
+          <ChatIcon /> Ustoz
+        </button>
       </header>
 
       {phase === "memorize" && (
@@ -98,6 +110,17 @@ export function HomeworkView({ lessonId, onExit, onUserUpdate }: { lessonId: str
             ) : (
               <button className="btn btn-primary" onClick={() => setPhase("practice")}>{isReview ? "Testga" : "Mashqlarga"}</button>
             )}
+          </div>
+          {/* Ustoz so'zlarni so'raydi: kartochkadan keyin o'zini tekshirish uchun. Test o'z joyida qoladi. */}
+          <div className="teacher-cta">
+            <p><strong>Ustoz so'raydi</strong></p>
+            <p className="muted small">
+              Ustoz bu so'zlarni sizdan birma-bir so'raydi: o'zbekchasini aytadi, siz inglizchasini aytasiz yoki yozasiz.
+              {memorize.length > 20 ? " Har safar tasodifiy 20 ta so'z." : ""}
+            </p>
+            <button className="btn btn-primary btn-block" onClick={() => setQuizOpen(true)}>
+              <ChatIcon /> Ustoz so'zlarni so'rasin
+            </button>
           </div>
           <details className="all-words">
             <summary>Barcha so'zlar ro'yxati</summary>
@@ -162,9 +185,18 @@ export function HomeworkView({ lessonId, onExit, onUserUpdate }: { lessonId: str
                 Qaytadan bajarish
               </button>
             )}
+            {!result.passed && (
+              <button className="btn btn-block" onClick={() => setQuizOpen(true)}>
+                <ChatIcon /> Ustoz bilan so'zlarni takrorlash
+              </button>
+            )}
             <button className="btn btn-block" onClick={onExit}>Bosh sahifa</button>
           </div>
         </section>
+      )}
+
+      {quizOpen && (
+        <TeacherChat lessonId={lessonId} focus="homework" starter={QUIZ_STARTER} onClose={() => setQuizOpen(false)} />
       )}
     </div>
   );
