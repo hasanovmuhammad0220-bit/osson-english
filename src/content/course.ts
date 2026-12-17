@@ -45,6 +45,29 @@ export function teacherContext(lesson: Lesson): Record<string, string> {
   };
 }
 
+/** Ustoz bitta suhbatda so'raydigan so'zlar soni (takrorlash testlarida so'z juda ko'p). */
+export const QUIZ_WORDS = 20;
+
+/**
+ * Uy vazifasi so'zlari — ustoz so'rashi uchun.
+ * Oddiy darsda hammasi (10–20 ta); takrorlash testida (105 yoki 446 ta) tasodifiy 20 tasi.
+ * `random` testlarda natijani bir xil qilish uchun almashtiriladi.
+ */
+export function homeworkQuizWords(lesson: Lesson, random: () => number = Math.random) {
+  const all = lesson.homework.memorize;
+  if (all.length <= QUIZ_WORDS) return all;
+  // Fisher–Yates aralashtirish: har so'zning tanlanish ehtimoli teng.
+  const copy = [...all];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy.slice(0, QUIZ_WORDS);
+}
+
+/** So'zlar ro'yxati matni: "apple [epl] — olma; ..." (ustozga uzatiladi). */
+export const quizWordsText = (words: Lesson["words"]) => words.map((w) => `${w.en} [${w.say}] — ${w.uz}`).join("; ");
+
 /**
  * Har bir so'z va grammatika misoliga rasm (3D) beradi:
  * - rasmi yo'q so'z kursdagi shu so'zning rasmini oladi;

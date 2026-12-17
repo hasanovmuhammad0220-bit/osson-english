@@ -65,6 +65,9 @@ export interface SubmitResult {
   nextLessonId?: string | null;
 }
 
+/** Ustoz rejimi: "homework" — uy vazifasi so'zlarini so'rash. */
+export type TeacherFocus = "homework";
+
 export interface TeacherSession {
   signedUrl: string;
   dynamicVariables: Record<string, string>;
@@ -103,10 +106,11 @@ export const api = {
       method: "POST",
       data: ({ answers }),
     }),
-  teacherChat: (lessonId: string, messages: { role: "user" | "teacher"; text: string }[]) =>
-    call<{ reply: string }>("/teacher/chat", { method: "POST", data: ({ lessonId, messages }) }),
-  teacherSession: (lessonId: string) =>
-    call<TeacherSession>("/teacher/session", { method: "POST", data: ({ lessonId }) }),
+  // focus "homework": ustoz uy vazifasi so'zlarini so'raydi (uy vazifasi sahifasidan ochilganda).
+  teacherChat: (lessonId: string, messages: { role: "user" | "teacher"; text: string }[], focus?: TeacherFocus) =>
+    call<{ reply: string }>("/teacher/chat", { method: "POST", data: ({ lessonId, messages, focus }) }),
+  teacherSession: (lessonId: string, focus?: TeacherFocus) =>
+    call<TeacherSession>("/teacher/session", { method: "POST", data: ({ lessonId, focus }) }),
   submit: (id: string, answers: Record<string, string>) =>
     call<SubmitResult>(`/lessons/${encodeURIComponent(id)}/submit`, {
       method: "POST",

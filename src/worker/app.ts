@@ -1,6 +1,6 @@
 import { Hono, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
-import { COURSE, LESSONS, PASS_RATIO, findLesson, gradeExercise, teacherContext } from "../content/course";
+import { COURSE, LESSONS, PASS_RATIO, findLesson, gradeExercise, homeworkQuizWords, quizWordsText, teacherContext } from "../content/course";
 import type { Exercise, Lesson } from "../content/types";
 import {
   type OAuthEnv, type Provider, authorizeUrl, exchangeCode, hashPassword, normalizeEmail,
@@ -11,7 +11,7 @@ import {
   newId, newToken, previousDay, sha256, tashkentDay,
 } from "./security";
 import { type TtsEnv, getAudio } from "./tts";
-import { type GeminiEnv, askGemini, cleanHistory } from "./gemini";
+import { type GeminiEnv, type TeacherFocus, askGemini, cleanHistory, readFocus } from "./gemini";
 
 export interface Env extends OAuthEnv, TtsEnv, GeminiEnv {
   /** "on" bo'lsa email + parol bilan kirish yoqiladi. Hozircha faqat Google (egasining qarori). */
@@ -541,11 +541,22 @@ app.post("/teacher/chat", requireUser, requireVip, async (c) => {
   if (await hitRateLimit(c.env.DB, `chat:${c.get("user").id}`, TEACHER_CHAT_PER_HOUR)) {
     return c.json({ error: "teacher_chat_limit" }, 429);
   }
-  const res = await askGemini(c.env, r.lesson, turns);
+  const res = await askGemini(c.env, r.lesson, turns, readFocus(body?.focus));
   if ("reply" in res) return c.json({ reply: res.reply });
   const status = res.error === "busy" ? 429 : res.error === "blocked" ? 422 : 503;
   return c.json({ error: `chat_${res.error}`, upstream: res.upstream }, status);
 });
+
+/**
+ * Ovozli ustozga (ElevenLabs) uzatiladigan kontekst. Agent sozlamasi o'zgarmaydi:
+ * uy vazifasi rejimida `lesson_words` o'rniga uy vazifasi so'zlari (talaffuzi bilan) beriladi,
+ * nimani qilish kerakligini esa o'quvchining birinchi xabari aytadi.
+ */
+function voiceContext(lesson: Lesson, focus?: TeacherFocus): Record<string, string> {
+  const ctx = teacherContext(lesson);
+  if (focus !== "homework") return ctx;
+  return { ...ctx, lesson_words: `Uy vazifasi so'zlari: ${quizWordsText(homeworkQuizWords(lesson))}`.slice(0, 1500) };
+}
 
 app.post("/teacher/session", requireUser, requireVip, async (c) => {
   if (!c.env.ELEVENLABS_API_KEY || !c.env.ELEVENLABS_AGENT_ID) {
@@ -594,7 +605,7 @@ app.post("/teacher/session", requireUser, requireVip, async (c) => {
 
   return c.json({
     signedUrl: data.signed_url,
-    dynamicVariables: teacherContext(r.lesson),
+    dynamicVariables: voiceContext(r.lesson, readFocus(body?.focus)),
     remainingToday: Math.max(0, TEACHER_SESSIONS_PER_DAY - (usage?.count ?? 0)),
   });
 });

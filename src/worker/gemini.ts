@@ -3,7 +3,7 @@
  * Ovozli ustoz ElevenLabs'da qoladi.
  */
 import type { Lesson } from "../content/types";
-import { teacherContext } from "../content/course";
+import { QUIZ_WORDS, quizWordsText, teacherContext } from "../content/course";
 
 /** Birinchisi ishlamasa (404: model topilmadi), keyingisi sinaladi. */
 export const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-flash-latest"];
@@ -23,9 +23,35 @@ export interface ChatTurn {
   text: string;
 }
 
-export function systemPrompt(lesson: Lesson): string {
-  const ctx = teacherContext(lesson);
+/**
+ * "homework" — uy vazifasi sahifasidan ochilgan ustoz: uy vazifasi so'zlarini birma-bir so'raydi.
+ * Oddiy rejimda (undefined) ustoz faqat savollarga javob beradi.
+ */
+export type TeacherFocus = "homework";
+
+/** So'rov tanasidagi focus maydonini tekshiradi: faqat ma'lum qiymat qabul qilinadi. */
+export const readFocus = (v: unknown): TeacherFocus | undefined => (v === "homework" ? "homework" : undefined);
+
+/** So'z so'rash qoidalari. Ro'yxat to'liq beriladi: yozma rejimda har xabarda bir xil bo'lishi kerak. */
+function quizRules(lesson: Lesson): string[] {
+  const n = Math.min(QUIZ_WORDS, lesson.homework.memorize.length);
   return [
+    "",
+    "HOZIR SEN UY VAZIFASI SO'ZLARINI SO'RAYAPSAN (so'z so'rash rejimi).",
+    "Talaba \"so'rang\" desa yoki suhbat boshlansa, darhol birinchi so'zni so'ra. Ortiqcha tushuntirish berma.",
+    "Har xabarda faqat BITTA so'z so'ra. Ko'pincha o'zbekchasini aytib inglizchasini so'ra (masalan: \"'olma' inglizcha qanday bo'ladi?\"), ba'zan aksincha.",
+    "Talaba javob bergach: to'g'ri bo'lsa qisqa maqta va keyingi so'zni so'ra. Xato bo'lsa to'g'ri so'zni va talaffuzini [qavsda] ayt, keyinroq shu so'zni yana so'ra.",
+    "Katta-kichik harf va kichik imlo xatosiga (1 harf) qattiq qarama, lekin to'g'ri yozilishini ko'rsat.",
+    `Ro'yxatdan ${n} ta so'z so'ra (ro'yxat qisqa bo'lsa hammasini), har birini bir martadan. Tasodifiy tartibda so'ra.`,
+    "Hammasi tugagach: nechta to'g'ri topganini ayt (masalan, 8/10), xato qilgan so'zlarini sanab ber va uy vazifasi testiga o'tishni maslahat ber.",
+    "Bu rejimda so'zning tarjimasini aytish mumkin (bu mashq). Lekin uy vazifasi testidagi gaplarning javobini aytma.",
+    `Uy vazifasi so'zlari (inglizcha [talaffuz] — o'zbekcha): ${quizWordsText(lesson.homework.memorize).slice(0, 12000)}`,
+  ];
+}
+
+export function systemPrompt(lesson: Lesson, focus?: TeacherFocus): string {
+  const ctx = teacherContext(lesson);
+  const lines = [
     "Sen \"Osson English\" saytidagi ingliz tili ustozisan. Talabalar ingliz tilini noldan o'rganayotgan o'zbeklar.",
     "Har doim o'zbek tilida (lotin yozuvida) javob ber. Inglizcha so'z va gaplarni misol sifatida yoz, yonida o'zbekcha tarjimasini ber.",
     "Javoblar qisqa bo'lsin: 2-6 gap. Oddiy so'zlar ishlat, murakkab grammatik atamalardan qoch.",
@@ -37,7 +63,8 @@ export function systemPrompt(lesson: Lesson): string {
     `Hozirgi dars: ${ctx.lesson_title}`,
     `Grammatika: ${ctx.lesson_grammar}`,
     `Darsdagi so'zlar: ${ctx.lesson_words}`,
-  ].join("\n");
+  ];
+  return (focus === "homework" ? [...lines, ...quizRules(lesson)] : lines).join("\n");
 }
 
 /** Kiruvchi tarixni tekshiradi: oxirgi xabar talabaniki, hajmi cheklangan. */
@@ -57,14 +84,14 @@ export function cleanHistory(input: unknown): ChatTurn[] | null {
 
 export type GeminiResult = { reply: string } | { error: "unavailable" | "key_invalid" | "busy" | "blocked"; upstream?: number | string };
 
-export async function askGemini(env: GeminiEnv, lesson: Lesson, turns: ChatTurn[]): Promise<GeminiResult> {
+export async function askGemini(env: GeminiEnv, lesson: Lesson, turns: ChatTurn[], focus?: TeacherFocus): Promise<GeminiResult> {
   if (!env.GEMINI_API_KEY?.trim()) return { error: "unavailable", upstream: "kalit_yoq" };
   const custom = env.GEMINI_MODEL?.trim().replace(/[^a-z0-9.\-]/gi, "");
   const models = custom ? [custom, ...GEMINI_MODELS.filter((m) => m !== custom)] : GEMINI_MODELS;
   // Gemini suhbatni "user" xabari bilan boshlashni kutadi.
   while (turns.length && turns[0].role !== "user") turns = turns.slice(1);
   const body = {
-    systemInstruction: { parts: [{ text: systemPrompt(lesson) }] },
+    systemInstruction: { parts: [{ text: systemPrompt(lesson, focus) }] },
     contents: turns.map((t) => ({ role: t.role === "user" ? "user" : "model", parts: [{ text: t.text }] })),
     // Fikrlash past darajada: tez va arzon javob, tokenlar javobning o'ziga qoladi.
     generationConfig: { temperature: 0.6, maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: "low" } },

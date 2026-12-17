@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { app, TEACHER_SESSIONS_PER_DAY } from "../src/worker/app";
-import { LESSONS } from "../src/content/course";
+import { LESSONS, homeworkQuizWords } from "../src/content/course";
 import { isCorrect } from "../src/content/answer";
 import { createTestD1 } from "./d1-shim";
 import { ICONS_3D } from "../src/web/icons3d";
@@ -583,6 +583,36 @@ describe("yozma ustoz (Gemini)", () => {
     expect(res.status).toBe(200);
     expect(urls[0]).toContain("gemini-3.8-flash");
     expect(urls[1]).toContain("gemini-3.6-flash");
+  });
+
+  it("quizzes homework words when opened from homework (focus=homework)", async () => {
+    const calls: { url: string; key: string | null; body: any }[] = [];
+    env = { ...env, GEMINI_API_KEY: "g", FETCH: gemini(calls) };
+    const vip = await vipSession();
+    const msgs = [{ role: "user", text: "So'zlarni so'rang" }];
+    expect((await post(vip, "/api/teacher/chat", { lessonId: "l1", messages: msgs, focus: "homework" })).status).toBe(200);
+    const prompt: string = calls[0].body.systemInstruction.parts[0].text;
+    expect(prompt).toContain("UY VAZIFASI SO'ZLARINI SO'RAYAPSAN");
+    for (const w of LESSONS[0].homework.memorize) expect(prompt).toContain(`${w.en} [${w.say}] — ${w.uz}`);
+    // Oddiy chat va noma'lum focus: so'rash rejimi yo'q.
+    await post(vip, "/api/teacher/chat", { lessonId: "l1", messages: msgs, focus: "hack" });
+    expect(calls[1].body.systemInstruction.parts[0].text).not.toContain("SO'RAYAPSAN");
+  });
+
+  it("gives the voice teacher the homework words, max 20 for big reviews", async () => {
+    const signed = (async () => new Response(JSON.stringify({ signed_url: "wss://x" }))) as unknown as typeof fetch;
+    env = { ...env, ELEVENLABS_API_KEY: "k", ELEVENLABS_AGENT_ID: "a", FETCH: signed };
+    const vip = await vipSession();
+    const body: any = await (await post(vip, "/api/teacher/session", { lessonId: "l1", focus: "homework" })).json();
+    expect(body.dynamicVariables.lesson_words).toContain("Uy vazifasi so'zlari");
+    for (const w of LESSONS[0].homework.memorize) expect(body.dynamicVariables.lesson_words).toContain(w.uz);
+    const plain: any = await (await post(vip, "/api/teacher/session", { lessonId: "l1" })).json();
+    expect(plain.dynamicVariables.lesson_words).not.toContain("Uy vazifasi");
+    const review = LESSONS.find((l) => l.homework.memorize.length > 400)!;
+    const picked = homeworkQuizWords(review);
+    expect(picked).toHaveLength(20);
+    expect(new Set(picked.map((w) => w.en)).size).toBe(20);
+    expect(homeworkQuizWords(LESSONS[0])).toHaveLength(LESSONS[0].homework.memorize.length);
   });
 
   it("says when the Gemini key is missing", async () => {
