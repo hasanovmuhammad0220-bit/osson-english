@@ -5,6 +5,7 @@ import { ChatIcon, ExerciseInput, ExercisePrompt, SpeakerIcon } from "./LessonPl
 import { TeacherChat } from "./TeacherChat";
 import { WordIcon } from "./WordIcon";
 import { BackButton } from "./ui/BackButton";
+import { mixCards, mixExercises } from "../shuffle";
 
 type Phase = "memorize" | "practice" | "result";
 
@@ -30,8 +31,19 @@ export function HomeworkView({ lessonId, onExit, onUserUpdate }: { lessonId: str
   // true bo'lsa ustoz oynasi ochiq: u uy vazifasi so'zlarini so'raydi.
   const [quizOpen, setQuizOpen] = useState(false);
 
+  // Har kirishda kartochkalar va savollar (variantlari bilan) yangidan aralashtiriladi.
+  // Javoblar savol id'si bo'yicha yuboriladi, shuning uchun server baholashi o'zgarmaydi.
+  const mix = (d: HomeworkData): HomeworkData => ({
+    ...d,
+    homework: {
+      memorize: mixCards(d.homework.memorize, `mix:hw-cards:${lessonId}`),
+      exercises: mixExercises(d.homework.exercises, `mix:hw:${lessonId}`),
+    },
+  });
+
   useEffect(() => {
-    api.homework(lessonId).then(setData).catch((e) => setError(errorText(e)));
+    api.homework(lessonId).then((d) => setData(mix(d))).catch((e) => setError(errorText(e)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lessonId]);
 
   if (error) {
@@ -181,7 +193,7 @@ export function HomeworkView({ lessonId, onExit, onUserUpdate }: { lessonId: str
           <div className="stack">
             {result.nextLessonId && <a className="btn btn-primary btn-block" href={`#/lesson/${result.nextLessonId}`}>Keyingi dars</a>}
             {!result.passed && (
-              <button className="btn btn-primary btn-block" onClick={() => { setAnswers({}); setPhase("memorize"); setCard(0); }}>
+              <button className="btn btn-primary btn-block" onClick={() => { setAnswers({}); setData(mix(data)); setPhase("memorize"); setCard(0); setFlipped(false); }}>
                 Qaytadan bajarish
               </button>
             )}
