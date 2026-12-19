@@ -81,8 +81,19 @@ describe("content", () => {
   });
 
   it.each([
+    // Har 3 darsdan keyin kichik test (faqat o'sha 3 dars).
+    ["m1", "l3", 0, 3],
+    ["m2", "l6", 3, 6],
+    ["m3", "l9", 6, 9],
+    ["m4", "l13", 10, 13],
+    ["m5", "l16", 13, 16],
+    ["m6", "l19", 16, 19],
+    ["m7", "l23", 20, 23],
+    ["m8", "l26", 23, 26],
+    // Har 10 darsdan keyin katta test.
     ["r1", "l10", 0, 10],
-    ["r3", "l26", 0, 26],
+    ["r2", "l20", 10, 20],
+    ["r3", "m8", 0, 26],
   ] as const)("puts review %s right after %s, covering every word of its lessons", (id, after, from, to) => {
     const i = LESSONS.findIndex((l) => l.id === id);
     expect(LESSONS[i - 1].id).toBe(after);
@@ -455,6 +466,20 @@ describe("homework", () => {
     const res: any = await (await submitHomework(cookie, r)).json();
     expect(res.nextLessonId).toBe("l11");
     expect((await req(`/api/lessons/l11`, { cookie })).status).toBe(200);
+  });
+
+  it("lesson 4 opens only after the 3-lesson test (m1) is passed", async () => {
+    const cookie = await newSession("9.9.9.8");
+    const m = LESSONS.findIndex((l) => l.id === "m1");
+    for (let i = 0; i < m; i++) {
+      await submitLesson(cookie, i);
+      await submitHomework(cookie, i);
+    }
+    expect((await req(`/api/lessons/l4`, { cookie })).status).toBe(403);
+    expect((await submitLesson(cookie, m)).status).toBe(200);
+    const res: any = await (await submitHomework(cookie, m)).json();
+    expect(res.nextLessonId).toBe("l4");
+    expect((await req(`/api/lessons/l4`, { cookie })).status).toBe(200);
   });
 
   it("isolates progress between users", async () => {
