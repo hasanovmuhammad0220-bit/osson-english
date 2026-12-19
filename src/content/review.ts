@@ -2,7 +2,9 @@ import type { Exercise, Lesson, Word } from "./types";
 import { c, l, o, w } from "./build";
 
 /**
- * Takrorlash testlari: r1 (10-darsdan keyin, 1–10-darslar), r3 (26-darsdan keyin, 1–26-darslar).
+ * Takrorlash testlari:
+ * - kichik testlar m1–m8: har 3 darsdan keyin, faqat o'sha 3 dars (1–3, 4–6, 7–9, 11–13, 14–16, 17–19, 21–23, 24–26);
+ * - katta testlar: r1 (10-darsdan keyin, 1–10), r2 (20-darsdan keyin, 11–20), r3 (26-darsdan keyin, 1–26).
  * 1-qism: grammatika testi (dars mashqlari kabi, bittadan, javob darhol ko'rinadi).
  * 2-qism: so'zlar testi — shu darslardagi BARCHA so'zlar (uyga vazifa mexanizmi orqali, javoblarni server tekshiradi).
  * Ikkala qismdan kamida 70% olinsa, keyingi dars ochiladi.
@@ -70,7 +72,10 @@ function shuffle<T>(arr: T[], rnd: () => number): T[] {
 /** "Salom (do'stona)" va "Salom" bir xil ma'no deb hisoblanadi — variantlarda ikkalasi chiqmasligi uchun. */
 const core = (uz: string) => uz.replace(/\s*\(.*?\)\s*/g, "").trim().toLowerCase();
 
-/** 1–10-darslardagi barcha so'zlar (takrorlanmasdan). */
+/** Boshqa testdagi savolni yangi id bilan qayta ishlatish (id'lar butun kursda yagona bo'lishi shart). */
+const reId = (list: Exercise[], prefix: string): Exercise[] => list.map((ex, i) => ({ ...ex, id: `${prefix}${i + 1}` }));
+
+/** Berilgan darslardagi barcha so'zlar (takrorlanmasdan). */
 export function collectWords(lessons: Lesson[]): Word[] {
   const seen = new Map<string, Word>();
   for (const les of lessons) {
@@ -119,27 +124,34 @@ export interface ReviewSpec {
   /** Qamraladigan darslar oralig'i (kursdagi tartib raqami, 1 dan; testlar sanalmaydi). */
   from: number;
   to: number;
-  grammar: Exercise[];
-  summary: string[];
-  examples: { en: string; uz: string }[];
+  /** Bo'lmasa (kichik testlarda) — shu darslarning o'z mashqlari olinadi. */
+  grammar?: Exercise[];
+  /** Bo'lmasa — har dars uchun bitta qisqa qoida (LESSON_SUMMARY). */
+  summary?: string[];
+  /** Bo'lmasa — har darsning grammatika misollaridan ikkitadan. */
+  examples?: { en: string; uz: string }[];
   seed: number;
 }
 
 export function buildReview(spec: ReviewSpec, lessons: Lesson[]): Lesson {
   const words = collectWords(lessons);
   const range = `${spec.from}–${spec.to}`;
+  // Kichik testda grammatika qismi = shu darslarning mashqlari (id'lari yangi, chunki id kursda yagona bo'lishi shart).
+  const grammar = spec.grammar ?? reId(lessons.flatMap((x) => x.exercises), `${spec.id}e`);
+  const summary = spec.summary ?? LESSON_SUMMARY.slice(spec.from - 1, spec.to);
+  const examples = spec.examples ?? lessons.flatMap((x) => x.grammar.examples.slice(0, 2).map(({ en, uz }) => ({ en, uz })));
   return {
     id: spec.id,
     kind: "review",
     title: `Takrorlash testi: ${range}-darslar`,
-    goal: `${range}-darslarning grammatikasi (${spec.grammar.length} savol) va barcha ${words.length} ta so'z bo'yicha test. Ikkala qismdan kamida 70% olsangiz, keyingi dars ochiladi.`,
+    goal: `${range}-darslarning grammatikasi (${grammar.length} savol) va barcha ${words.length} ta so'z bo'yicha test. Ikkala qismdan kamida 70% olsangiz, keyingi dars ochiladi.`,
     grammar: {
       topic: `${range}-darslar grammatikasi: qisqa takror`,
-      explain: spec.summary,
-      examples: spec.examples,
+      explain: summary,
+      examples,
     },
     words: [],
-    exercises: spec.grammar,
+    exercises: grammar,
     homework: { memorize: words, exercises: vocabularyTest(words, `${spec.id}h`, spec.seed) },
   };
 }
@@ -231,10 +243,20 @@ const r3Summary = [
   "26-dars: kelajak reja — am / is / are + going to + fe'l: \"I am going to learn English.\"",
 ];
 
-/** Boshqa testdagi savolni yangi id bilan qayta ishlatish (id'lar butun kursda yagona bo'lishi shart). */
-const reId = (list: Exercise[], prefix: string): Exercise[] => list.map((ex, i) => ({ ...ex, id: `${prefix}${i + 1}` }));
+/** 1–26-darslarning har biri uchun bitta qisqa qoida (indeks = dars raqami - 1). */
+const LESSON_SUMMARY = [...r1Summary, ...r2Summary, ...r3Summary];
 
+/** Kichik test: `from`–`to` darslar (3 ta), oxirgisidan keyin turadi. */
+const mini = (n: number, from: number, to: number): ReviewSpec => ({
+  id: `m${n}`, after: `l${to}`, from, to, seed: 3000 + n,
+});
+
+/**
+ * Tartib muhim: bitta darsdan keyin bir nechta test tursa, ular shu ro'yxatdagi tartibda chiqadi
+ * (masalan 26-darsdan keyin avval m8, keyin r3).
+ */
 export const REVIEWS: ReviewSpec[] = [
+  mini(1, 1, 3), mini(2, 4, 6), mini(3, 7, 9),
   {
     id: "r1", after: "l10", from: 1, to: 10, grammar: r1Grammar, summary: r1Summary, seed: 2026,
     examples: [
@@ -245,6 +267,20 @@ export const REVIEWS: ReviewSpec[] = [
       { en: "Where are you from?", uz: "Qayerdansiz?" },
     ],
   },
+  mini(4, 11, 13), mini(5, 14, 16), mini(6, 17, 19),
+  {
+    // 20-darsdan keyin: 11–20-darslar (har 10 darsdan keyin katta test).
+    id: "r2", after: "l20", from: 11, to: 20, seed: 1120,
+    grammar: [...r2Grammar, ...reId(r3Grammar.slice(0, 12), "r2c")],
+    examples: [
+      { en: "These are my keys.", uz: "Bular mening kalitlarim." },
+      { en: "There is a cat in the room.", uz: "Xonada mushuk bor." },
+      { en: "She can swim. Does she work?", uz: "U suza oladi. U ishlaydimi?" },
+      { en: "What are you doing? — I am reading.", uz: "Nima qilyapsiz? — O'qiyapman." },
+      { en: "Call me at 7 o'clock.", uz: "Menga soat yettida qo'ng'iroq qiling." },
+    ],
+  },
+  mini(7, 21, 23), mini(8, 24, 26),
   {
     // 26-darsdan keyin: 1–26-darslarning hammasi (egasining talabi). 1–16-darslardan tanlangan savollar + 17–26 to'liq.
     id: "r3", after: "l26", from: 1, to: 26, seed: 1726,

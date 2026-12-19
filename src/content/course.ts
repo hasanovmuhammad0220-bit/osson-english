@@ -7,14 +7,17 @@ import { REVIEWS, buildReview } from "./review";
 
 export { normalizeAnswer };
 
-/** Takrorlash testlari (REVIEWS) o'z darsidan keyin, o'sha dars turgan bo'lim oxiriga qo'yiladi. */
+/** Takrorlash testlari (REVIEWS) o'z darsidan keyin, o'sha dars turgan bo'limga qo'yiladi. */
 function withReview(units: Unit[]): Unit[] {
   const lessons = units.flatMap((u) => u.lessons);
   return units.map((u) => {
     const out = [...u.lessons];
     for (const spec of REVIEWS) {
-      const at = out.findIndex((x) => x.id === spec.after);
-      if (at !== -1) out.splice(at + 1, 0, buildReview(spec, lessons.slice(spec.from - 1, spec.to)));
+      let at = out.findIndex((x) => x.id === spec.after);
+      if (at === -1) continue;
+      // Shu darsdan keyin allaqachon test qo'yilgan bo'lsa (masalan 26-darsdan keyin m8), yangisi undan keyin turadi.
+      while (out[at + 1]?.kind === "review") at++;
+      out.splice(at + 1, 0, buildReview(spec, lessons.slice(spec.from - 1, spec.to)));
     }
     return { ...u, lessons: out };
   });
