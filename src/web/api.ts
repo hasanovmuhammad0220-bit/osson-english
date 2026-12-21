@@ -24,6 +24,8 @@ export interface PublicUser {
   apple: boolean;
   vip: boolean;
   vipUntil: string | null;
+  /** true — darsdagi oddiy mashqlarni o'tkazib yuborish tugmasi ko'rinadi. */
+  canSkip: boolean;
 }
 
 export interface Providers {

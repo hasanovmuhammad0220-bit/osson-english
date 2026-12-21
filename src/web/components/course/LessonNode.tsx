@@ -48,8 +48,8 @@ export function LessonNode({ lesson: l, number, state, isCurrent }: Props) {
           </a>
         )}
 
-        {/* Dars tugagan bo'lsa — uyga vazifa belgisi (bajarilgan: yashil, kutilmoqda: sariq) */}
-        {l.completed && (
+        {/* Dars tugagan bo'lsa (yoki mashqlari o'tkazib yuborilib, vazifasi bajarilgan bo'lsa) — uyga vazifa belgisi (bajarilgan: yashil, kutilmoqda: sariq) */}
+        {(l.completed || l.homeworkDone) && (
           <a href={`#/homework/${l.id}`}
             className={`mt-2 inline-block rounded-full px-3 py-1 text-sm font-semibold no-underline ${l.homeworkDone ? "bg-ok-soft text-ok" : "bg-accent/15 text-amber-700 dark:text-amber-300"}`}>
             {isReview

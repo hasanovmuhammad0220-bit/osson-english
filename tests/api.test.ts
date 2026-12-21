@@ -549,6 +549,46 @@ describe("homework", () => {
   });
 });
 
+describe("skipping exercises (can_skip)", () => {
+  async function skipSession(): Promise<string> {
+    const email = `skip${++userCounter}@gmail.com`;
+    const cookie = await newSession("1.2.3.4", email);
+    (env.DB as any).raw.prepare("UPDATE users SET can_skip = 1 WHERE email = ?").run(email);
+    return cookie;
+  }
+
+  it("is off for regular users and on for flagged ones", async () => {
+    const normal: any = await (await req("/api/me", { cookie: await newSession() })).json();
+    const flagged: any = await (await req("/api/me", { cookie: await skipSession() })).json();
+    expect(normal.user.canSkip).toBe(false);
+    expect(flagged.user.canSkip).toBe(true);
+  });
+
+  it("opens and saves homework without the exercises, but does not mark the lesson as passed", async () => {
+    const cookie = await skipSession();
+    expect((await req(`/api/lessons/${LESSONS[0].id}/homework`, { cookie })).status).toBe(200);
+    expect((await submitHomework(cookie, 0)).status).toBe(200);
+    const course: any = await (await req("/api/course", { cookie })).json();
+    expect(course.units[0].lessons[0]).toMatchObject({ homeworkDone: true, completed: false, bestScore: 0 });
+  });
+
+  it("a failed submit still leaves homework open", async () => {
+    const cookie = await skipSession();
+    const body: any = await (await post(cookie, `/api/lessons/${LESSONS[0].id}/submit`, { answers: {} })).json();
+    expect(body).toMatchObject({ passed: false, homeworkUnlocked: true });
+  });
+
+  it("does not open part 2 of review tests", async () => {
+    const cookie = await skipSession();
+    const i = LESSONS.findIndex((l) => l.kind === "review");
+    const { id } = (env.DB as any).raw.prepare("SELECT id FROM users ORDER BY created_at DESC, rowid DESC LIMIT 1").get();
+    (env.DB as any).raw.prepare("INSERT INTO progress (user_id, lesson_id, best_score, total, attempts, completed_at) VALUES (?, ?, 0, 24, 0, '')").run(id, LESSONS[i].id);
+    const res = await req(`/api/lessons/${LESSONS[i].id}/homework`, { cookie });
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as any).error).toBe("lesson_not_passed");
+  });
+});
+
 /** VIP foydalanuvchi: ro'yxatdan o'tkazib, bazada vip_until qo'yadi. */
 async function vipSession(until = new Date(Date.now() + 30 * 86400_000).toISOString()): Promise<string> {
   const email = `vip${++userCounter}@gmail.com`;

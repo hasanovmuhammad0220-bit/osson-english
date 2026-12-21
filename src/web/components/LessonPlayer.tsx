@@ -11,6 +11,7 @@ import { BackButton } from "./ui/BackButton";
 import { queryKeys } from "../queryClient";
 import { gradedExercises } from "../../content/skills";
 import { mixExercises, mixInside } from "../shuffle";
+import { useAuth } from "../authStore";
 
 type Phase =
   | { kind: "intro" }
@@ -57,6 +58,9 @@ export function LessonPlayer({ lessonId, onExit, onUserUpdate }: Props) {
   const [phase, setPhase] = useState<Phase>({ kind: "intro" });
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
+  // Mashqlarni o'tkazib yuborish — faqat ruxsati bor foydalanuvchiga (bazada can_skip = 1).
+  const canSkip = useAuth((s) => !!s.user?.canSkip);
+  const [skipped, setSkipped] = useState(false);
   const [teacher, setTeacher] = useState<{ starter?: string } | null>(null);
 
   if (error) {
@@ -110,7 +114,18 @@ export function LessonPlayer({ lessonId, onExit, onUserUpdate }: Props) {
     }
   }
 
+  /** Oddiy mashqlarni o'tkazib yuborish: eshitish/yozish bo'lsa o'shanga, bo'lmasa uyga vazifaga o'tadi. */
+  function skipExercises() {
+    if (!lesson!.skills) {
+      window.location.hash = `#/homework/${lesson!.id}`;
+      return;
+    }
+    setSkipped(true);
+    setPhase({ kind: "exercise", index: lesson!.exercises.length, checked: false });
+  }
+
   function restart() {
+    setSkipped(false);
     setRound((r) => r + 1); // qayta ishlashda ham savollar boshqa tartibda
     setAnswers({});
     setPhase({ kind: "exercise", index: 0, checked: false });
@@ -238,6 +253,7 @@ export function LessonPlayer({ lessonId, onExit, onUserUpdate }: Props) {
               : finish()
           }
           onAskTeacher={(q) => askTeacher(q)}
+          onSkip={canSkip && !isReview && phase.index < lesson.exercises.length ? skipExercises : undefined}
           busy={submitting}
         />
       )}
@@ -245,7 +261,7 @@ export function LessonPlayer({ lessonId, onExit, onUserUpdate }: Props) {
       {phase.kind === "result" && (
         <section className="card center">
           <p className="eyebrow">{isReview ? "1-qism tugadi" : "Dars tugadi"}</p>
-          <h1>{phase.result.passed ? "Ajoyib natija!" : "Yana bir bor urinib ko'ring"}</h1>
+          <h1>{phase.result.passed ? "Ajoyib natija!" : skipped ? "Mashqlar o'tkazib yuborildi" : "Yana bir bor urinib ko'ring"}</h1>
           <p className="score">{phase.result.score} / {phase.result.total}</p>
           {parts.length > 1 && (
             <p className="muted small">
@@ -254,7 +270,7 @@ export function LessonPlayer({ lessonId, onExit, onUserUpdate }: Props) {
           )}
           {phase.result.passed ? (
             <p>+{phase.result.xpGained} XP &middot; Seriya: {phase.result.user.streak} kun</p>
-          ) : (
+          ) : phase.result.homeworkUnlocked ? null : (
             <p className="muted">{isReview ? "2-qism (so'zlar testi)" : "Uyga vazifa"} ochilishi uchun kamida 70% to'g'ri javob kerak.</p>
           )}
           <div className="stack">
@@ -365,9 +381,11 @@ interface ExerciseProps {
   onCheck: () => void;
   onNext: () => void;
   onAskTeacher: (q: string) => void;
+  /** Berilgan bo'lsa "O'tkazib yuborish" tugmasi chiqadi. */
+  onSkip?: () => void;
 }
 
-function ExerciseView({ exercise, label, last, value, checked, busy, onChange, onCheck, onNext, onAskTeacher }: ExerciseProps) {
+function ExerciseView({ exercise, label, last, value, checked, busy, onChange, onCheck, onNext, onAskTeacher, onSkip }: ExerciseProps) {
   const correct = checked && isCorrect(exercise, value);
   const promptText =
     exercise.type === "listen" ? `Eshitish mashqi: "${exercise.audio}"${exercise.question ? ` Savol: ${exercise.question}` : ""}`
@@ -411,6 +429,7 @@ function ExerciseView({ exercise, label, last, value, checked, busy, onChange, o
       ) : (
         <button className="btn btn-primary btn-block" onClick={onCheck} disabled={!value.trim()}>Tekshirish</button>
       )}
+      {onSkip && <button className="btn btn-block" onClick={onSkip}>Mashqlarni o'tkazib yuborish</button>}
     </section>
   );
 }

@@ -37,6 +37,7 @@
 - 20-darsdan boshlab har darsda mashqlardan keyin eshitish va yozish qismi (src/content/skills.ts): 20-darsda 4 + 4 ta juda oson, 26-darsda 6 + 6 ta (matn tinglash, diktant, kichik matn yozish). Dars natijasiga (70%) kiradi. Yangi mashq turi: diktant.
 - Yozma javobda qisqa va to'liq shakl teng: I'm = I am, didn't = did not.
 - Oldin o'tilgan darslar yangi mashqlar qo'shilganda ham o'tilgan bo'lib qoladi.
+- can_skip = 1 bo'lgan akkauntda (hozircha faqat egasi) darsning oddiy mashqlarini o'tkazib yuborish mumkin. O'tkazib yuborilgan dars o'tilgan deb belgilanmaydi.
 
 ## Keyingi qadamlar
 
