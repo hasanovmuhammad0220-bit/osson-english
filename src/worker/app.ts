@@ -38,9 +38,10 @@ interface UserRow {
   google_sub: string | null;
   apple_sub: string | null;
   vip_until: string | null;
+  can_skip: number;
 }
 
-const USER_COLS = "u.id, u.name, u.xp, u.streak, u.last_active_day, u.email, u.password_hash IS NOT NULL AS has_password, u.google_sub, u.apple_sub, u.vip_until";
+const USER_COLS = "u.id, u.name, u.xp, u.streak, u.last_active_day, u.email, u.password_hash IS NOT NULL AS has_password, u.google_sub, u.apple_sub, u.vip_until, u.can_skip";
 
 interface ProgressRow {
   lesson_id: string;
@@ -166,6 +167,7 @@ function publicUser(u: UserRow) {
     name: u.name, xp: u.xp, streak: u.streak, lastActiveDay: u.last_active_day,
     email: u.email, hasPassword: !!u.has_password, google: !!u.google_sub, apple: !!u.apple_sub,
     vip: isVip(u), vipUntil: isVip(u) ? u.vip_until : null,
+    canSkip: !!u.can_skip,
   };
 }
 
@@ -472,22 +474,26 @@ app.post("/lessons/:id/submit", requireUser, async (c) => {
   return c.json({
     score, total, passed: nowPassed, xpGained, results,
     user: publicUser({ ...user, xp: user.xp + xpGained, streak, last_active_day: today }),
-    homeworkUnlocked: nowPassed || lessonPassed(r.prev),
+    homeworkUnlocked: nowPassed || homeworkOpen(user, r.lesson, r.prev),
   });
 });
+
+/** Uyga vazifa dars o'tilganda ochiladi. can_skip foydalanuvchi mashqlarni ishlamasdan ham kira oladi (testlardan tashqari). */
+const homeworkOpen = (user: UserRow, lesson: Lesson, prev?: ProgressRow) =>
+  lessonPassed(prev) || (!!user.can_skip && lesson.kind !== "review");
 
 /** Uyga vazifa: dars o'tilgandan keyin ochiladi. */
 app.get("/lessons/:id/homework", requireUser, async (c) => {
   const r = await loadOpenLesson(c, c.req.param("id") ?? "");
   if ("error" in r) return r.error;
-  if (!lessonPassed(r.prev)) return c.json({ error: "lesson_not_passed" }, 403);
+  if (!homeworkOpen(c.get("user"), r.lesson, r.prev)) return c.json({ error: "lesson_not_passed" }, 403);
   return c.json({ lessonId: r.lesson.id, kind: r.lesson.kind, title: r.lesson.title, homework: publicHomework(r.lesson) });
 });
 
 app.post("/lessons/:id/homework/submit", requireUser, async (c) => {
   const r = await loadOpenLesson(c, c.req.param("id") ?? "");
   if ("error" in r) return r.error;
-  if (!lessonPassed(r.prev)) return c.json({ error: "lesson_not_passed" }, 403);
+  if (!homeworkOpen(c.get("user"), r.lesson, r.prev)) return c.json({ error: "lesson_not_passed" }, 403);
   const answers = await readAnswers(c);
   if (!answers) return c.json({ error: "invalid_answers" }, 400);
 
@@ -501,10 +507,12 @@ app.post("/lessons/:id/homework/submit", requireUser, async (c) => {
 
   await db.batch([
     db.prepare(
-      `UPDATE progress SET
-         hw_best = MAX(COALESCE(hw_best, 0), ?), hw_total = ?, hw_attempts = hw_attempts + 1
-       WHERE user_id = ? AND lesson_id = ?`,
-    ).bind(score, total, user.id, r.lesson.id),
+      // Mashqlar o'tkazib yuborilgan bo'lsa bu dars uchun qator hali yo'q: u 0 ball bilan yaratiladi (dars o'tilgan sanalmaydi).
+      `INSERT INTO progress (user_id, lesson_id, best_score, total, attempts, completed_at, hw_best, hw_total, hw_attempts)
+       VALUES (?, ?, 0, ?, 0, ?, ?, ?, 1)
+       ON CONFLICT(user_id, lesson_id) DO UPDATE SET
+         hw_best = MAX(COALESCE(hw_best, 0), excluded.hw_best), hw_total = excluded.hw_total, hw_attempts = hw_attempts + 1`,
+    ).bind(user.id, r.lesson.id, gradedExercises(r.lesson).length, new Date().toISOString(), score, total),
     db.prepare(
       "UPDATE users SET xp = xp + ?, streak = ?, last_active_day = ? WHERE id = ?",
     ).bind(xpGained, streak, today, user.id),

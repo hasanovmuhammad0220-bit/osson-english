@@ -75,3 +75,11 @@ UPDATE users SET vip_until = '2027-01-31T00:00:00Z' WHERE email = 'talaba@gmail.
 ```
 
 VIP'ni olib tashlash: `UPDATE users SET vip_until = NULL WHERE email = '...';`
+
+## Mashqlarni o'tkazib yuborish
+
+`can_skip = 1` bo'lgan foydalanuvchida darsning oddiy mashqlarida "Mashqlarni o'tkazib yuborish" tugmasi chiqadi (testlarda yo'q):
+
+```sql
+UPDATE users SET can_skip = 1 WHERE email = 'egasi@gmail.com';
+```
