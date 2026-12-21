@@ -82,7 +82,12 @@ function rememberOrder(storageKey: string, ids: string[]) {
 export function mixExercises<T extends MixableExercise>(exercises: readonly T[], storageKey: string, random: () => number = Math.random): T[] {
   const ordered = shuffleAvoiding(exercises, (e) => e.id, lastOrder(storageKey), random);
   rememberOrder(storageKey, ordered.map((e) => e.id));
-  return ordered.map((ex) => {
+  return mixInside(ordered, random);
+}
+
+/** Savollar tartibi saqlanadi (osondan qiyinga), faqat ichidagi variantlar va so'zlar aralashadi. */
+export function mixInside<T extends MixableExercise>(exercises: readonly T[], random: () => number = Math.random): T[] {
+  return exercises.map((ex) => {
     if (ex.options) return { ...ex, options: shuffle(ex.options, random) };
     if (ex.type === "order" && ex.words) return { ...ex, words: shuffleOrderWords(ex.words, ex.answer, random) };
     return ex;

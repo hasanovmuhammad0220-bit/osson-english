@@ -1,6 +1,6 @@
 import { Hono, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
-import { COURSE, LESSONS, PASS_RATIO, findLesson, gradeExercise, homeworkQuizWords, quizWordsText, teacherContext } from "../content/course";
+import { COURSE, LESSONS, PASS_RATIO, findLesson, gradeExercise, gradedExercises, homeworkQuizWords, quizWordsText, teacherContext } from "../content/course";
 import type { Exercise, Lesson } from "../content/types";
 import {
   type OAuthEnv, type Provider, authorizeUrl, exchangeCode, hashPassword, normalizeEmail,
@@ -417,7 +417,8 @@ app.get("/course", async (c) => {
         unlocked: isUnlocked(i, progress),
         completed: lessonPassed(p),
         bestScore: p?.best_score ?? null,
-        total: lesson.exercises.length,
+        // Natija eski (qisqaroq) dars uchun bo'lsa, o'sha paytdagi savollar soni ko'rsatiladi.
+        total: p?.total ?? gradedExercises(lesson).length,
         homeworkDone: homeworkPassed(p),
         homeworkBest: p?.hw_best ?? null,
         homeworkTotal: lesson.homework.exercises.length,
@@ -445,7 +446,7 @@ app.post("/lessons/:id/submit", requireUser, async (c) => {
 
   const user = c.get("user");
   const db = c.env.DB;
-  const { score, total, results } = grade(r.lesson.exercises, answers);
+  const { score, total, results } = grade(gradedExercises(r.lesson), answers);
   const nowPassed = enough(score, total);
   const firstPass = nowPassed && !lessonPassed(r.prev);
   const xpGained = nowPassed ? score * (firstPass ? 10 : 2) : 0;
@@ -456,8 +457,10 @@ app.post("/lessons/:id/submit", requireUser, async (c) => {
       `INSERT INTO progress (user_id, lesson_id, best_score, total, attempts, completed_at)
        VALUES (?, ?, ?, ?, 1, ?)
        ON CONFLICT(user_id, lesson_id) DO UPDATE SET
-         best_score = MAX(best_score, excluded.best_score),
-         total = excluded.total,
+         -- Darsga yangi mashq qo'shilsa savollar soni o'zgaradi, shuning uchun foiz solishtiriladi:
+         -- eng yaxshi natija o'z "total"i bilan saqlanadi va o'tilgan dars qayta yopilmaydi.
+         best_score = CASE WHEN excluded.best_score * total >= best_score * excluded.total THEN excluded.best_score ELSE best_score END,
+         total = CASE WHEN excluded.best_score * total >= best_score * excluded.total THEN excluded.total ELSE total END,
          attempts = attempts + 1,
          completed_at = excluded.completed_at`,
     ).bind(user.id, r.lesson.id, score, total, new Date().toISOString()),

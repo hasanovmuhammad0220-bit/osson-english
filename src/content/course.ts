@@ -4,8 +4,13 @@ import { PART1 } from "./part1";
 import { PART2 } from "./part2";
 import { PART3 } from "./part3";
 import { REVIEWS, buildReview } from "./review";
+import { SKILLS, gradedExercises } from "./skills";
 
-export { normalizeAnswer };
+export { normalizeAnswer, gradedExercises };
+
+/** 20-darsdan boshlab darslarga eshitish va yozish mashqlarini (skills.ts) biriktiradi. */
+const withSkills = (units: Unit[]): Unit[] =>
+  units.map((u) => ({ ...u, lessons: u.lessons.map((x) => (SKILLS[x.id] ? { ...x, skills: SKILLS[x.id] } : x)) }));
 
 /** Takrorlash testlari (REVIEWS) o'z darsidan keyin, o'sha dars turgan bo'limga qo'yiladi. */
 function withReview(units: Unit[]): Unit[] {
@@ -23,7 +28,7 @@ function withReview(units: Unit[]): Unit[] {
   });
 }
 
-export const COURSE: Unit[] = withIcons(withReview([...PART1, ...PART2, ...PART3]));
+export const COURSE: Unit[] = withIcons(withReview(withSkills([...PART1, ...PART2, ...PART3])));
 
 /** Darslar tartib bilan (ochilish tartibi shu). */
 export const LESSONS: Lesson[] = COURSE.flatMap((u) => u.lessons);
