@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { app, TEACHER_SESSIONS_PER_DAY } from "../src/worker/app";
-import { LESSONS, homeworkQuizWords } from "../src/content/course";
+import { LESSONS, gradedExercises, homeworkQuizWords } from "../src/content/course";
 import { isCorrect } from "../src/content/answer";
 import { createTestD1 } from "./d1-shim";
 import { ICONS_3D } from "../src/web/icons3d";
@@ -42,7 +42,7 @@ function cookieFrom(res: Response): string {
 const login = (email: string, password: string, ip = "1.2.3.4") =>
   req("/api/auth/login", { method: "POST", headers: { "CF-Connecting-IP": ip }, body: JSON.stringify({ email, password }) });
 
-const lessonAnswers = (i: number) => Object.fromEntries(LESSONS[i].exercises.map((e) => [e.id, e.answer]));
+const lessonAnswers = (i: number) => Object.fromEntries(gradedExercises(LESSONS[i]).map((e) => [e.id, e.answer]));
 const homeworkAnswers = (i: number) =>
   Object.fromEntries(LESSONS[i].homework.exercises.map((e) => [e.id, e.answer]));
 
@@ -106,7 +106,7 @@ describe("content", () => {
     // Har bir so'zga bitta savol.
     expect(review.homework.exercises.length).toBe(words.size);
     const asked = new Set(review.homework.exercises.map((e) =>
-      e.type === "listen" ? e.audio : e.type === "write" ? e.answer : e.type === "choice" && e.prompt.includes("inglizcha") ? e.answer : e.prompt.match(/^"(.+)" so'zining/)?.[1],
+      e.type === "listen" ? e.audio : e.type === "write" ? e.answer : e.type === "choice" && e.prompt.includes("inglizcha") ? e.answer : e.type === "choice" ? e.prompt.match(/^"(.+)" so'zining/)?.[1] : undefined,
     ).map((s) => s?.toLowerCase()));
     expect([...words].filter((w) => !asked.has(w))).toEqual([]);
   });
@@ -129,7 +129,7 @@ describe("content", () => {
   it("has unique exercise ids and every answer is achievable", () => {
     const ids = new Set<string>();
     for (const lesson of LESSONS) {
-      for (const ex of [...lesson.exercises, ...lesson.homework.exercises]) {
+      for (const ex of [...gradedExercises(lesson), ...lesson.homework.exercises]) {
         expect(ids.has(ex.id), ex.id).toBe(false);
         ids.add(ex.id);
         if (ex.type === "order") {
@@ -148,6 +148,62 @@ describe("content", () => {
     expect(isCorrect(ex, "  I do  not know ")).toBe(true);
     expect(isCorrect(ex, "I know")).toBe(false);
     expect(isCorrect(ex, 42)).toBe(false);
+  });
+});
+
+describe("eshitish va yozish (20-darsdan)", () => {
+  const regular = LESSONS.filter((l) => l.kind !== "review");
+
+  it("starts at lesson 20, exists in every later lesson and never gets shorter", () => {
+    let prev = 0;
+    regular.forEach((l, i) => {
+      if (i < 19) return expect(l.skills, l.id).toBeUndefined();
+      const { listening, writing } = l.skills!;
+      expect(listening.length, l.id).toBeGreaterThanOrEqual(4);
+      expect(writing.length, l.id).toBeGreaterThanOrEqual(4);
+      expect(listening.every((e) => e.type === "listen" || e.type === "dictation"), l.id).toBe(true);
+      expect(writing.every((e) => e.type === "write"), l.id).toBe(true);
+      expect(listening.length + writing.length, l.id).toBeGreaterThanOrEqual(prev);
+      prev = listening.length + writing.length;
+    });
+  });
+
+  it("audio fits the TTS limit and gap answers are really in the audio", () => {
+    for (const l of regular) for (const ex of l.skills?.listening ?? []) {
+      if (ex.type !== "listen" && ex.type !== "dictation") continue;
+      expect(ex.audio.length, ex.id).toBeLessThanOrEqual(200);
+      if (ex.type === "dictation" && ex.gap) expect(ex.gap.split("___").length, ex.id).toBe(2);
+      expect(isCorrect(ex, ex.answer), ex.id).toBe(true);
+    }
+  });
+
+  it("accepts short and full forms in typed answers only", () => {
+    const typed = { type: "write", answer: "I didn't see him" };
+    expect(isCorrect(typed, "I did not see him.")).toBe(true);
+    expect(isCorrect(typed, "I did see him")).toBe(false);
+    expect(isCorrect({ type: "dictation", answer: "We are not going" }, "We aren’t going")).toBe(true);
+    expect(isCorrect({ type: "write", answer: "She is ill" }, "She's ill")).toBe(true);
+    expect(isCorrect({ type: "choice", answer: "I didn't" }, "I did not")).toBe(false);
+  });
+
+  it("a lesson passed before the new exercises stays passed after a weak replay", async () => {
+    const cookie = await newSession();
+    await submitLesson(cookie, 0);
+    const user: any = await (env.DB as D1Database).prepare("SELECT id FROM users").first();
+    // Yangi mashqlar qo'shilishidan oldingi natija: 8/8.
+    await (env.DB as D1Database).prepare(
+      "INSERT INTO progress (user_id, lesson_id, best_score, total, attempts, completed_at) VALUES (?, 'l20', 8, 8, 1, '')",
+    ).bind(user.id).run();
+    const l20 = async () => {
+      const course: any = await (await req("/api/course", { cookie })).json();
+      return course.units.flatMap((u: any) => u.lessons).find((l: any) => l.id === "l20");
+    };
+    expect(await l20()).toMatchObject({ completed: true, bestScore: 8, total: 8 });
+    const i = LESSONS.findIndex((l) => l.id === "l20");
+    await submitLesson(cookie, i, {});
+    expect(await l20()).toMatchObject({ completed: true, bestScore: 8, total: 8 });
+    await submitLesson(cookie, i);
+    expect(await l20()).toMatchObject({ completed: true, bestScore: 16, total: 16 });
   });
 });
 

@@ -254,6 +254,8 @@ a.path-link:hover { border-color: var(--brand); }
 .all-words { margin-top: 16px; }
 .all-words summary { cursor: pointer; color: var(--brand); font-weight: 600; }
 
+.gap-line { margin: 10px 0; font-size: 1.2rem; font-weight: 600; }
+.transcript { display: grid; gap: 2px; margin: 8px 0 0; color: var(--text); }
 .write-input {
   width: 100%; margin-top: 16px; padding: 14px; min-height: 52px; border-radius: 12px;
   border: 2px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 1.1rem;

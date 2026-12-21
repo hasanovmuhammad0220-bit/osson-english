@@ -32,6 +32,12 @@
 - 26-darsdan keyin katta takrorlash testi (r3): 1–26-darslar, 56 ta grammatika savoli va barcha 446 so'z (egasining talabi). So'rov hajmi chegarasi 64 KB ga ko'tarildi.
 - Allaqachon boshlangan dars yangi bosqich qo'shilganda yopilib qolmaydi.
 
+## Bajarildi (2026-12-21)
+
+- 20-darsdan boshlab har darsda mashqlardan keyin eshitish va yozish qismi (src/content/skills.ts): 20-darsda 4 + 4 ta juda oson, 26-darsda 6 + 6 ta (matn tinglash, diktant, kichik matn yozish). Dars natijasiga (70%) kiradi. Yangi mashq turi: diktant.
+- Yozma javobda qisqa va to'liq shakl teng: I'm = I am, didn't = did not.
+- Oldin o'tilgan darslar yangi mashqlar qo'shilganda ham o'tilgan bo'lib qoladi.
+
 ## Keyingi qadamlar
 
 1. GitHub repozitoriyga joylash (egasining ruxsati bilan).

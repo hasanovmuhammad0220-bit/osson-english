@@ -9,7 +9,8 @@ import { WordIcon } from "./WordIcon";
 import { Alphabet } from "./Alphabet";
 import { BackButton } from "./ui/BackButton";
 import { queryKeys } from "../queryClient";
-import { mixExercises } from "../shuffle";
+import { gradedExercises } from "../../content/skills";
+import { mixExercises, mixInside } from "../shuffle";
 
 type Phase =
   | { kind: "intro" }
@@ -41,6 +42,11 @@ export function LessonPlayer({ lessonId, onExit, onUserUpdate }: Props) {
       lessonQuery.data && {
         ...lessonQuery.data,
         exercises: mixExercises(lessonQuery.data.exercises, `mix:lesson:${lessonQuery.data.id}`),
+        // Eshitish va yozish osondan qiyinga boradi — tartibi o'zgarmaydi, faqat variantlari aralashadi.
+        skills: lessonQuery.data.skills && {
+          listening: mixInside(lessonQuery.data.skills.listening),
+          writing: mixInside(lessonQuery.data.skills.writing),
+        },
       },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [lessonQuery.data, round],
@@ -65,7 +71,23 @@ export function LessonPlayer({ lessonId, onExit, onUserUpdate }: Props) {
 
   // Takrorlash testi: yangi so'zlar bosqichi yo'q (so'zlar 2-qismda — so'zlar testida).
   const isReview = lesson.kind === "review";
-  const exCount = lesson.exercises.length;
+  // Dars qismlari: mashqlar, keyin (20-darsdan boshlab) eshitish va yozish. Hammasi bitta ro'yxatda ketadi.
+  const parts = [
+    { name: "Mashq", list: lesson.exercises },
+    { name: "Eshitish", list: lesson.skills?.listening ?? [] },
+    { name: "Yozish", list: lesson.skills?.writing ?? [] },
+  ].filter((p) => p.list.length > 0);
+  const all = gradedExercises(lesson);
+  const exCount = all.length;
+  /** Umumiy raqamdan qism nomi va qism ichidagi raqamni topadi: "Eshitish 2 / 4". */
+  const place = (index: number) => {
+    let i = index;
+    for (const p of parts) {
+      if (i < p.list.length) return `${p.name} ${i + 1} / ${p.list.length}`;
+      i -= p.list.length;
+    }
+    return "";
+  };
   const extra = lesson.alphabet ? 1 : 0;
   const wordsStep = isReview ? 0 : 1;
   const steps = exCount + 2 + wordsStep + extra;
@@ -131,7 +153,9 @@ export function LessonPlayer({ lessonId, onExit, onUserUpdate }: Props) {
             {lesson.alphabet && <li>Alifbo: 26 ta harf va ularning o'qilishi</li>}
             <li>Grammatika: ustoz bilan birga</li>
             <li>{lesson.words.length} ta yangi so'z</li>
-            <li>{exCount} ta mashq</li>
+            <li>{lesson.exercises.length} ta mashq</li>
+            {lesson.skills && <li>Eshitish: {lesson.skills.listening.length} ta mashq</li>}
+            {lesson.skills && <li>Yozish: {lesson.skills.writing.length} ta mashq</li>}
             <li>Uyga vazifa: so'z yodlash va yozma mashqlar</li>
           </ol>
           <button className="btn btn-primary btn-block" onClick={() => setPhase({ kind: lesson.alphabet ? "alphabet" : "grammar" })}>Boshlash</button>
@@ -200,13 +224,13 @@ export function LessonPlayer({ lessonId, onExit, onUserUpdate }: Props) {
 
       {phase.kind === "exercise" && (
         <ExerciseView
-          key={`${round}:${lesson.exercises[phase.index].id}`}
-          exercise={lesson.exercises[phase.index]}
-          number={phase.index + 1}
-          count={exCount}
-          value={answers[lesson.exercises[phase.index].id] ?? ""}
+          key={`${round}:${all[phase.index].id}`}
+          exercise={all[phase.index]}
+          label={place(phase.index)}
+          last={phase.index + 1 === exCount}
+          value={answers[all[phase.index].id] ?? ""}
           checked={phase.checked}
-          onChange={(v) => setAnswers((a) => ({ ...a, [lesson.exercises[phase.index].id]: v }))}
+          onChange={(v) => setAnswers((a) => ({ ...a, [all[phase.index].id]: v }))}
           onCheck={() => setPhase({ ...phase, checked: true })}
           onNext={() =>
             phase.index + 1 < exCount
@@ -223,6 +247,11 @@ export function LessonPlayer({ lessonId, onExit, onUserUpdate }: Props) {
           <p className="eyebrow">{isReview ? "1-qism tugadi" : "Dars tugadi"}</p>
           <h1>{phase.result.passed ? "Ajoyib natija!" : "Yana bir bor urinib ko'ring"}</h1>
           <p className="score">{phase.result.score} / {phase.result.total}</p>
+          {parts.length > 1 && (
+            <p className="muted small">
+              {parts.map((p) => `${p.name === "Mashq" ? "Mashqlar" : p.name}: ${p.list.filter((e) => phase.result.results[e.id]?.correct).length}/${p.list.length}`).join(" · ")}
+            </p>
+          )}
           {phase.result.passed ? (
             <p>+{phase.result.xpGained} XP &middot; Seriya: {phase.result.user.streak} kun</p>
           ) : (
@@ -325,8 +354,10 @@ export function WordList({ words }: { words: Word[] }) {
 
 interface ExerciseProps {
   exercise: Exercise;
-  number: number;
-  count: number;
+  /** Masalan: "Eshitish 2 / 4". */
+  label: string;
+  /** Darsdagi oxirgi savolmi. */
+  last: boolean;
   value: string;
   checked: boolean;
   busy: boolean;
@@ -336,17 +367,22 @@ interface ExerciseProps {
   onAskTeacher: (q: string) => void;
 }
 
-function ExerciseView({ exercise, number, count, value, checked, busy, onChange, onCheck, onNext, onAskTeacher }: ExerciseProps) {
+function ExerciseView({ exercise, label, last, value, checked, busy, onChange, onCheck, onNext, onAskTeacher }: ExerciseProps) {
   const correct = checked && isCorrect(exercise, value);
-  const promptText = exercise.type === "listen" ? `Eshitish mashqi: "${exercise.audio}"` : exercise.prompt;
+  const promptText =
+    exercise.type === "listen" ? `Eshitish mashqi: "${exercise.audio}"${exercise.question ? ` Savol: ${exercise.question}` : ""}`
+      : exercise.type === "dictation" ? `Eshitib yozish: "${exercise.audio}"`
+      : exercise.prompt;
 
   useEffect(() => {
-    if (exercise.type === "listen") speak(exercise.audio);
+    if (exercise.type !== "listen" && exercise.type !== "dictation") return;
+    speak(exercise.audio);
+    return stopSpeaking; // keyingi savolga o'tilsa, eski ovoz davom etmasin
   }, [exercise]);
 
   return (
     <section className="card">
-      <p className="eyebrow">Mashq {number} / {count}</p>
+      <p className="eyebrow">{label}</p>
       <ExercisePrompt exercise={exercise} />
       <ExerciseInput exercise={exercise} value={value} disabled={checked} onChange={onChange} showResult={checked} onEnter={() => value && !checked && onCheck()} />
 
@@ -354,6 +390,12 @@ function ExerciseView({ exercise, number, count, value, checked, busy, onChange,
         <div className={`feedback ${correct ? "ok" : "bad"}`} role="status">
           <strong>{correct ? "To'g'ri! Barakalla." : "Noto'g'ri."}</strong>
           {!correct && <span> To'g'ri javob: <span lang="en">{exercise.answer}</span></span>}
+          {"uz" in exercise && exercise.uz && (
+            <p className="transcript">
+              <span lang="en">{exercise.audio}</span>
+              <span className="small">{exercise.uz}</span>
+            </p>
+          )}
           {!correct && (
             <button
               className="link block"
@@ -363,7 +405,7 @@ function ExerciseView({ exercise, number, count, value, checked, busy, onChange,
             </button>
           )}
           <button className="btn btn-primary btn-block" onClick={onNext} disabled={busy}>
-            {number === count ? (busy ? "Yuborilmoqda..." : "Natijani ko'rish") : "Davom etish"}
+            {last ? (busy ? "Yuborilmoqda..." : "Natijani ko'rish") : "Davom etish"}
           </button>
         </div>
       ) : (
@@ -377,10 +419,13 @@ type AnyExercise = Exercise | (Omit<Exercise, "answer"> & { type: Exercise["type
 
 export function ExercisePrompt({ exercise }: { exercise: AnyExercise }) {
   const ex = exercise as Exercise;
-  if (ex.type === "listen") {
+  if (ex.type === "listen" || ex.type === "dictation") {
+    const title = ex.type === "listen" ? ex.question ?? "Eshiting va ma'nosini tanlang"
+      : ex.gap ? "Eshiting va bo'sh joydagi so'zni yozing" : "Eshiting va gapni yozing";
     return (
       <>
-        <h1>Eshiting va ma'nosini tanlang</h1>
+        <h1>{title}</h1>
+        {ex.type === "dictation" && ex.gap && <p className="gap-line" lang="en">{ex.gap}</p>}
         <div className="row">
           <button className="btn sound-big" onClick={() => speak(ex.audio)}><SpeakerIcon /> Eshitish</button>
           <button className="btn" onClick={() => speak(ex.audio, true)}>Sekin</button>
@@ -406,7 +451,7 @@ export function ExerciseInput({ exercise, value, disabled, showResult, onChange,
   if (ex.type === "order") {
     return <OrderInput words={ex.words} value={value} disabled={disabled} onChange={onChange} />;
   }
-  if (ex.type === "write") {
+  if (ex.type === "write" || ex.type === "dictation") {
     return (
       <input
         className="write-input"
