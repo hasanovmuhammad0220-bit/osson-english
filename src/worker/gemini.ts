@@ -3,7 +3,7 @@
  * Ovozli ustoz ElevenLabs'da qoladi.
  */
 import type { Lesson } from "../content/types";
-import { QUIZ_WORDS, quizWordsText, teacherContext } from "../content/course";
+import { quizWordsText, teacherContext } from "../content/course";
 
 /** Birinchisi ishlamasa (404: model topilmadi), keyingisi sinaladi. */
 export const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-flash-latest"];
@@ -32,20 +32,26 @@ export type TeacherFocus = "homework";
 /** So'rov tanasidagi focus maydonini tekshiradi: faqat ma'lum qiymat qabul qilinadi. */
 export const readFocus = (v: unknown): TeacherFocus | undefined => (v === "homework" ? "homework" : undefined);
 
-/** So'z so'rash qoidalari. Ro'yxat to'liq beriladi: yozma rejimda har xabarda bir xil bo'lishi kerak. */
+/**
+ * So'z so'rash qoidalari. Ro'yxat to'liq va bir xil tartibda beriladi: yozma rejimda ustoz faqat oxirgi
+ * 20 ta xabarni ko'radi, shuning uchun so'zlar raqam tartibida so'raladi va har savol "(12/60)" bilan boshlanadi —
+ * ustoz qayerda turganini va hisobni shu raqamlardan biladi.
+ */
 function quizRules(lesson: Lesson): string[] {
-  const n = Math.min(QUIZ_WORDS, lesson.homework.memorize.length);
+  const n = lesson.homework.memorize.length;
   return [
     "",
     "HOZIR SEN UY VAZIFASI SO'ZLARINI SO'RAYAPSAN (so'z so'rash rejimi).",
     "Talaba \"so'rang\" desa yoki suhbat boshlansa, darhol birinchi so'zni so'ra. Ortiqcha tushuntirish berma.",
     "Har xabarda faqat BITTA so'z so'ra. Ko'pincha o'zbekchasini aytib inglizchasini so'ra (masalan: \"'olma' inglizcha qanday bo'ladi?\"), ba'zan aksincha.",
-    "Talaba javob bergach: to'g'ri bo'lsa qisqa maqta va keyingi so'zni so'ra. Xato bo'lsa to'g'ri so'zni va talaffuzini [qavsda] ayt, keyinroq shu so'zni yana so'ra.",
+    "Talaba javob bergach: to'g'ri bo'lsa qisqa maqta va keyingi so'zni so'ra. Xato bo'lsa to'g'ri so'zni va talaffuzini [qavsda] ayt va keyingi so'zga o't.",
     "Katta-kichik harf va kichik imlo xatosiga (1 harf) qattiq qarama, lekin to'g'ri yozilishini ko'rsat.",
-    `Ro'yxatdan ${n} ta so'z so'ra (ro'yxat qisqa bo'lsa hammasini), har birini bir martadan. Tasodifiy tartibda so'ra.`,
-    "Hammasi tugagach: nechta to'g'ri topganini ayt (masalan, 8/10), xato qilgan so'zlarini sanab ber va uy vazifasi testiga o'tishni maslahat ber.",
+    `Ro'yxatdagi BARCHA ${n} ta so'zni so'ra, birortasini ham tashlab ketma. Ro'yxatdagi raqam tartibida so'ra (1, 2, 3, ...), har birini bir martadan.`,
+    `Har savolni raqam va hisob bilan boshla: "(5/${n} · to'g'ri: 3)" — 5 so'ralayotgan so'z raqami, 3 shu paytgacha to'g'ri javoblar soni. Keyingi so'zni va hisobni oxirgi savoling raqamidan bil.`,
+    "Talaba \"N-so'zdan davom\" desa, o'sha raqamli so'zdan davom et. Talaba to'xtamoqchi bo'lsa, qaysi raqamda to'xtaganini ayt: keyin shu raqamdan davom ettirishi mumkin.",
+    `Hammasi tugagach: nechta to'g'ri topganini ayt (masalan, 50/${n}), eslab qolgan xato so'zlarini sanab ber va uy vazifasi testiga o'tishni maslahat ber.`,
     "Bu rejimda so'zning tarjimasini aytish mumkin (bu mashq). Lekin uy vazifasi testidagi gaplarning javobini aytma.",
-    `Uy vazifasi so'zlari (inglizcha [talaffuz] — o'zbekcha): ${quizWordsText(lesson.homework.memorize).slice(0, 12000)}`,
+    `Uy vazifasi so'zlari (inglizcha [talaffuz] — o'zbekcha): ${quizWordsText(lesson.homework.memorize).slice(0, 20000)}`,
   ];
 }
 

@@ -128,7 +128,8 @@ export function HomeworkView({ lessonId, onExit, onUserUpdate }: { lessonId: str
             <p><strong>Ustoz so'raydi</strong></p>
             <p className="muted small">
               Ustoz bu so'zlarni sizdan birma-bir so'raydi: o'zbekchasini aytadi, siz inglizchasini aytasiz yoki yozasiz.
-              {memorize.length > 20 ? " Har safar tasodifiy 20 ta so'z." : ""}
+              {` Hammasi ${memorize.length} ta so'z.`}
+              {memorize.length > 60 ? " So'z ko'p: to'xtasangiz, ustoz qaysi raqamda qolganingizni aytadi, keyin \"N-so'zdan davom\" deb yozing." : ""}
             </p>
             <button className="btn btn-primary btn-block" onClick={() => setQuizOpen(true)}>
               <ChatIcon /> Ustoz so'zlarni so'rasin

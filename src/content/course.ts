@@ -53,28 +53,27 @@ export function teacherContext(lesson: Lesson): Record<string, string> {
   };
 }
 
-/** Ustoz bitta suhbatda so'raydigan so'zlar soni (takrorlash testlarida so'z juda ko'p). */
-export const QUIZ_WORDS = 20;
-
 /**
- * Uy vazifasi so'zlari — ustoz so'rashi uchun.
- * Oddiy darsda hammasi (10–20 ta), takrorlash testida (105 yoki 446 ta) tasodifiy 20 tasi — har safar aralash tartibda.
- * `random` testlarda natijani bir xil qilish uchun almashtiriladi.
+ * Uy vazifasi so'zlari — ustoz so'rashi uchun. Hammasi so'raladi (takrorlash testlarida ham, cheklovsiz),
+ * faqat har safar aralash tartibda. `random` testlarda natijani bir xil qilish uchun almashtiriladi.
  */
 export function homeworkQuizWords(lesson: Lesson, random: () => number = Math.random) {
   const all = lesson.homework.memorize;
   // Har safar aralashtiramiz: ustoz so'zlarni har gal boshqa tartibda so'raydi.
-  // Fisher–Yates aralashtirish: har so'zning tanlanish ehtimoli teng.
+  // Fisher–Yates aralashtirish: har tartibning ehtimoli teng.
   const copy = [...all];
   for (let i = copy.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
-  return copy.slice(0, QUIZ_WORDS);
+  return copy;
 }
 
-/** So'zlar ro'yxati matni: "apple [epl] — olma; ..." (ustozga uzatiladi). */
-export const quizWordsText = (words: Lesson["words"]) => words.map((w) => `${w.en} [${w.say}] — ${w.uz}`).join("; ");
+/**
+ * Raqamlangan so'zlar ro'yxati: "1. apple [epl] — olma; 2. ..." (ustozga uzatiladi).
+ * Raqam kerak: so'z ko'p bo'lsa ustoz qaysi so'zda turganini raqamdan biladi.
+ */
+export const quizWordsText = (words: Lesson["words"]) => words.map((w, i) => `${i + 1}. ${w.en} [${w.say}] — ${w.uz}`).join("; ");
 
 /**
  * Har bir so'z va grammatika misoliga rasm (3D) beradi:
