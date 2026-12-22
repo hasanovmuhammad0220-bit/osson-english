@@ -542,6 +542,8 @@ app.get("/tts", requireUser, async (c) => {
 
 // Yozma ustoz (Gemini). Har foydalanuvchiga soatiga cheklangan xabar.
 export const TEACHER_CHAT_PER_HOUR = 60;
+/** So'z so'rashda har javob bitta xabar: 446 so'zli testni ham bir o'tirishda tugatish mumkin bo'lsin. */
+export const TEACHER_QUIZ_PER_HOUR = 500;
 app.post("/teacher/chat", requireUser, requireVip, async (c) => {
   const body = await c.req.json().catch(() => null);
   const lessonId = typeof body?.lessonId === "string" ? body.lessonId : "";
@@ -549,10 +551,15 @@ app.post("/teacher/chat", requireUser, requireVip, async (c) => {
   if ("error" in r) return r.error;
   const turns = cleanHistory(body?.messages);
   if (!turns) return c.json({ error: "bad_request" }, 400);
-  if (await hitRateLimit(c.env.DB, `chat:${c.get("user").id}`, TEACHER_CHAT_PER_HOUR)) {
+  const focus = readFocus(body?.focus);
+  // So'z so'rash alohida va kattaroq limitga ega: oddiy chat limiti (60) 60 so'zli testga ham yetmaydi.
+  const limited = focus === "homework"
+    ? await hitRateLimit(c.env.DB, `quiz:${c.get("user").id}`, TEACHER_QUIZ_PER_HOUR)
+    : await hitRateLimit(c.env.DB, `chat:${c.get("user").id}`, TEACHER_CHAT_PER_HOUR);
+  if (limited) {
     return c.json({ error: "teacher_chat_limit" }, 429);
   }
-  const res = await askGemini(c.env, r.lesson, turns, readFocus(body?.focus));
+  const res = await askGemini(c.env, r.lesson, turns, focus);
   if ("reply" in res) return c.json({ reply: res.reply });
   const status = res.error === "busy" ? 429 : res.error === "blocked" ? 422 : 503;
   return c.json({ error: `chat_${res.error}`, upstream: res.upstream }, status);
@@ -566,7 +573,8 @@ app.post("/teacher/chat", requireUser, requireVip, async (c) => {
 function voiceContext(lesson: Lesson, focus?: TeacherFocus): Record<string, string> {
   const ctx = teacherContext(lesson);
   if (focus !== "homework") return ctx;
-  return { ...ctx, lesson_words: `Uy vazifasi so'zlari: ${quizWordsText(homeworkQuizWords(lesson))}`.slice(0, 1500) };
+  // Hammasi beriladi (446 tagacha so'z, ~13 ming belgi), aralash tartibda va raqamlangan.
+  return { ...ctx, lesson_words: `Uy vazifasi so'zlari (${lesson.homework.memorize.length} ta, hammasini so'ra): ${quizWordsText(homeworkQuizWords(lesson))}`.slice(0, 20000) };
 }
 
 app.post("/teacher/session", requireUser, requireVip, async (c) => {

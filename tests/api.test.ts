@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { app, TEACHER_SESSIONS_PER_DAY } from "../src/worker/app";
-import { LESSONS, gradedExercises, homeworkQuizWords } from "../src/content/course";
+import { LESSONS, gradedExercises, homeworkQuizWords, quizWordsText } from "../src/content/course";
 import { isCorrect } from "../src/content/answer";
 import { createTestD1 } from "./d1-shim";
 import { ICONS_3D } from "../src/web/icons3d";
@@ -714,13 +714,14 @@ describe("yozma ustoz (Gemini)", () => {
     expect((await post(vip, "/api/teacher/chat", { lessonId: "l1", messages: msgs, focus: "homework" })).status).toBe(200);
     const prompt: string = calls[0].body.systemInstruction.parts[0].text;
     expect(prompt).toContain("UY VAZIFASI SO'ZLARINI SO'RAYAPSAN");
+    expect(prompt).toContain(`BARCHA ${LESSONS[0].homework.memorize.length} ta so'zni`);
     for (const w of LESSONS[0].homework.memorize) expect(prompt).toContain(`${w.en} [${w.say}] — ${w.uz}`);
     // Oddiy chat va noma'lum focus: so'rash rejimi yo'q.
     await post(vip, "/api/teacher/chat", { lessonId: "l1", messages: msgs, focus: "hack" });
     expect(calls[1].body.systemInstruction.parts[0].text).not.toContain("SO'RAYAPSAN");
   });
 
-  it("gives the voice teacher the homework words, max 20 for big reviews", async () => {
+  it("gives the voice teacher all homework words, also for big reviews", async () => {
     const signed = (async () => new Response(JSON.stringify({ signed_url: "wss://x" }))) as unknown as typeof fetch;
     env = { ...env, ELEVENLABS_API_KEY: "k", ELEVENLABS_AGENT_ID: "a", FETCH: signed };
     const vip = await vipSession();
@@ -731,8 +732,10 @@ describe("yozma ustoz (Gemini)", () => {
     expect(plain.dynamicVariables.lesson_words).not.toContain("Uy vazifasi");
     const review = LESSONS.find((l) => l.homework.memorize.length > 400)!;
     const picked = homeworkQuizWords(review);
-    expect(picked).toHaveLength(20);
-    expect(new Set(picked.map((w) => w.en)).size).toBe(20);
+    expect(picked).toHaveLength(review.homework.memorize.length);
+    expect(new Set(picked)).toEqual(new Set(review.homework.memorize));
+    expect(quizWordsText(picked).length).toBeLessThan(20000); // hammasi ovozli ustozga sig'adi
+    expect(quizWordsText(picked.slice(0, 2))).toMatch(/^1\. .+; 2\. /);
     expect(homeworkQuizWords(LESSONS[0])).toHaveLength(LESSONS[0].homework.memorize.length);
   });
 
