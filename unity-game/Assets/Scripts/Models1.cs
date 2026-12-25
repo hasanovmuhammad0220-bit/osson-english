@@ -97,7 +97,7 @@ public static partial class Models
     {
         In(V(0, y, -Math.Sqrt(0.64 - y * y) + 0.03), Vector3.zero, Vector3.one, () =>
         {
-            In(V(0, 0, 0), V(-y * 60, 0, up ? 0 : 180), Vector3.one, () =>
+            In(V(0, 0, 0), V(y * 80, 0, up ? 0 : 180), Vector3.one, () =>
             {
                 X(0.12, "7A1F2B", 0.06, Join(new[] { w, 0.0 }, new[] { -w, 0.0 }, Arc(0, 0, w, h, 190, 350, 12)));
                 if (teeth) S(0, -0.055, -0.05, w * 1.7, 0.1, 0.06, 0.03, "FFFFFF");

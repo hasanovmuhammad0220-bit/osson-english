@@ -35,7 +35,7 @@ public static partial class Models
 
     static void B(double x, double y, double z, double rx, double ry, double rz, string c, int seg = 18) => m.Ball(V(x, y, z), V(rx, ry, rz), C(c), seg);
     static void B(double x, double y, double z, double r, string c, int seg = 16) => m.Ball(V(x, y, z), V(r, r, r), C(c), seg);
-    static void S(double x, double y, double z, double w, double h, double d, double r, string c, int seg = 3) => m.Soft(V(x, y, z), V(w, h, d), (float)r, C(c), seg);
+    static void S(double x, double y, double z, double w, double h, double d, double r, string c, int seg = 2) => m.Soft(V(x, y, z), V(w, h, d), (float)r, C(c), seg);
 
     /// <summary>Trubka: nuqtalar x,y,z uchliklari.</summary>
     static void T(double r, string c, params double[] p) => T2(r, r, c, p);
@@ -43,7 +43,7 @@ public static partial class Models
     {
         var path = new Vector3[p.Length / 3];
         for (int i = 0; i < path.Length; i++) path[i] = V(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
-        m.Tube(path, (float)r0, (float)r1, C(c), r0 > 0.1 ? 14 : 10, path.Length == 2 ? 1 : 6);
+        m.Tube(path, (float)r0, (float)r1, C(c), r0 > 0.1 ? 14 : r0 > 0.035 ? 10 : 7, path.Length == 2 ? 1 : 6);
     }
 
     /// <summary>Aylanma shakl: radius, balandlik juftliklari, tepadan pastga.</summary>
