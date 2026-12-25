@@ -597,6 +597,32 @@ async function vipSession(until = new Date(Date.now() + 30 * 86400_000).toISOStr
   return cookie;
 }
 
+describe("falling words game", () => {
+  const gameWords = async (cookie: string) => {
+    const res = await req("/api/game/words", { cookie });
+    expect(res.status).toBe(200);
+    return ((await res.json()) as { words: { en: string; uz: string; icon: string }[] }).words;
+  };
+  const wordsOf = (...ids: string[]) =>
+    new Set(LESSONS.filter((l) => ids.includes(l.id)).flatMap((l) => [...l.words, ...l.homework.memorize]).map((w) => w.en.toLowerCase()));
+
+  it("requires a session", async () => {
+    expect((await req("/api/game/words")).status).toBe(401);
+  });
+
+  it("gives words from lesson 1 up to the lesson the learner has reached, without repeats", async () => {
+    const cookie = await newSession();
+    const names = (ws: { en: string }[]) => ws.map((w) => w.en.toLowerCase()).sort();
+    expect(names(await gameWords(cookie))).toEqual([...wordsOf("l1")].sort());
+
+    await submitLesson(cookie, 0);
+    await submitHomework(cookie, 0);
+    const words = await gameWords(cookie);
+    expect(names(words)).toEqual([...wordsOf("l1", "l2")].sort());
+    for (const w of words) expect(w.uz && ICONS_3D[w.icon], w.en).toBeTruthy();
+  });
+});
+
 describe("AI teacher", () => {
   const fakeFetch = (calls: string[]) =>
     (async (url: string, init?: RequestInit) => {
