@@ -11,6 +11,8 @@ import json, os, subprocess, sys, tempfile, urllib.parse, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NAMES = os.path.join(ROOT, "tools", "icons3d-names.json")
 OUT_DIR = os.path.join(ROOT, "public", "img", "3d")
+# Unity o'yini webp o'qiy olmaydi, shuning uchun unga PNG nusxa ham saqlanadi.
+GAME_DIR = os.path.join(ROOT, "public", "game", "img")
 MAP_TS = os.path.join(ROOT, "src", "web", "icons3d.ts")
 BASE = "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/"
 
@@ -34,6 +36,7 @@ def download(name: str) -> bytes | None:
 def main() -> int:
     names: dict[str, str] = json.load(open(NAMES, encoding="utf-8"))
     os.makedirs(OUT_DIR, exist_ok=True)
+    os.makedirs(GAME_DIR, exist_ok=True)
     result: dict[str, str] = {}
     failed = []
     for emoji, name in names.items():
@@ -48,6 +51,9 @@ def main() -> int:
                 tmp.write(data)
                 tmp.flush()
                 subprocess.run(["convert", tmp.name, "-resize", "160x160", "-quality", "82", target], check=True)
+        game_png = os.path.join(GAME_DIR, f"{s}.png")
+        if not os.path.exists(game_png):
+            subprocess.run(["convert", target, game_png], check=True)
         result[emoji] = s
     lines = [
         "// Avtomatik yaratilgan: tools/fetch-3d-icons.py. Qo'lda tahrirlamang.",

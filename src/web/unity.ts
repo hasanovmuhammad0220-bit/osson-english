@@ -5,7 +5,7 @@
 export interface GameWord {
   en: string;
   uz: string;
-  /** 3D rasm fayli nomi (kengaytmasiz), masalan "open_book". */
+  /** 3D rasm fayli nomi (kengaytmasiz), masalan "open_book". Bo'sh bo'lsa o'yin buyum ustiga o'zbekcha yozuvni ko'rsatadi. */
   image: string;
 }
 

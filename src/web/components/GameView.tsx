@@ -23,7 +23,8 @@ export function GameView() {
     (async () => {
       const { words } = await api.gameWords();
       if (closed || !canvas.current) return;
-      const list = words.map((w) => ({ en: w.en, uz: w.uz, image: ICONS_3D[w.icon ?? ""] ?? "" })).filter((w) => w.image);
+      // Rasmi topilmagan yangi so'z ham o'yinga kiradi (image bo'sh ketadi), shuning uchun hech narsani qo'lda qo'shish shart emas.
+      const list = words.map((w) => ({ en: w.en, uz: w.uz, image: ICONS_3D[w.icon ?? ""] ?? "" }));
       unity = await startGame(canvas.current, list, (p) => { if (!closed) setProgress(p); });
       if (closed) await unity.Quit();
       else setReady(true);
