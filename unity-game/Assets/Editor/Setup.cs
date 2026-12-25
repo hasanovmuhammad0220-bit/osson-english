@@ -172,6 +172,7 @@ public static class Setup
         PlayerSettings.WebGL.nameFilesAsHashes = false;
         PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
         PlayerSettings.WebGL.debugSymbolMode = WebGLDebugSymbolMode.Off;
+        PlayerSettings.WebGL.wasm2023 = false; // yoqilsa telefonda ekranga bosilganda o'yin to'xtab qoladi (SuspendError)
         PlayerSettings.WebGL.dataCaching = false; // brauzerning o'z keshi yetarli
         UnityEditor.WebGL.UserBuildSettings.codeOptimization = UnityEditor.WebGL.WasmCodeOptimization.DiskSize;
     }
