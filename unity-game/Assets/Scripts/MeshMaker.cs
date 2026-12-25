@@ -7,6 +7,17 @@ public class MeshMaker
     readonly List<Vector3> pos = new List<Vector3>();
     readonly List<Color> col = new List<Color>();
     readonly List<int> tri = new List<int>();
+    readonly List<Vector3> nor = new List<Vector3>(); // nol bo'lsa, normalni Unity hisoblaydi
+    Matrix4x4 place = Matrix4x4.identity;
+
+    /// <summary>Keyingi shakllar shu joyga, shu burilishda qo'yiladi.</summary>
+    public MeshMaker At(Vector3 p, Vector3 euler = default, float scale = 1)
+    {
+        place = Matrix4x4.TRS(p, Quaternion.Euler(euler), Vector3.one * scale);
+        return this;
+    }
+
+    public MeshMaker At(Matrix4x4 m) { place = m; return this; }
 
     public Mesh Build(string name)
     {
@@ -15,13 +26,17 @@ public class MeshMaker
         m.SetColors(col);
         m.SetTriangles(tri, 0);
         m.RecalculateNormals();
+        var n = m.normals;
+        for (int i = 0; i < n.Length; i++) if (nor[i] != Vector3.zero) n[i] = nor[i];
+        m.normals = n;
         m.RecalculateBounds();
         return m;
     }
 
-    int Add(Vector3 p, Color c)
+    int Add(Vector3 p, Color c, Vector3 normal = default)
     {
-        pos.Add(p);
+        pos.Add(place.MultiplyPoint3x4(p));
+        nor.Add(normal == Vector3.zero ? normal : place.MultiplyVector(normal).normalized);
         col.Add(c.linear); // mesh ranglari avtomatik o'girilmaydi
         return pos.Count - 1;
     }
@@ -35,15 +50,23 @@ public class MeshMaker
     /// <summary>Aylanma shakl: profildagi har nuqta (radius, balandlik) o'q atrofida aylantiriladi.</summary>
     public MeshMaker Lathe(Vector3 at, Vector2[] profile, Color[] colors, int seg, float noise = 0, float seed = 0)
     {
+        if (profile[profile.Length - 1].y > profile[0].y) // yuza tashqariga qarasin
+        {
+            profile = (Vector2[])profile.Clone();
+            colors = (Color[])colors.Clone();
+            System.Array.Reverse(profile);
+            System.Array.Reverse(colors);
+        }
         int start = pos.Count;
         for (int i = 0; i < profile.Length; i++)
             for (int s = 0; s < seg; s++)
             {
+                var along = profile[Mathf.Min(i + 1, profile.Length - 1)] - profile[Mathf.Max(i - 1, 0)];
                 float a = s * Mathf.PI * 2 / seg;
                 var dir = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
                 float wob = 1 + noise * (Mathf.PerlinNoise(seed + dir.x * 1.3f + 5, seed + dir.z * 1.3f + 5) * 2 - 1)
                               + noise * 0.45f * (Mathf.PerlinNoise(seed + dir.x * 4 + 9, i * 0.7f + dir.z * 4 + 9) * 2 - 1);
-                Add(at + dir * (profile[i].x * wob) + Vector3.up * profile[i].y, colors[i]);
+                Add(at + dir * (profile[i].x * wob) + Vector3.up * profile[i].y, colors[i], noise > 0 ? Vector3.zero : dir * -along.y + Vector3.up * along.x);
             }
         for (int i = 0; i < profile.Length - 1; i++)
             for (int s = 0; s < seg; s++)
@@ -63,7 +86,7 @@ public class MeshMaker
             {
                 float v = Mathf.PI * r / rings, u = Mathf.PI * 2 * s / seg;
                 var d = new Vector3(Mathf.Sin(v) * Mathf.Cos(u), Mathf.Cos(v), Mathf.Sin(v) * Mathf.Sin(u));
-                Add(at + Vector3.Scale(d, size), c);
+                Add(at + Vector3.Scale(d, size), c, new Vector3(d.x / size.x, d.y / size.y, d.z / size.z).normalized);
             }
         for (int r = 0; r < rings; r++)
             for (int s = 0; s < seg; s++)
@@ -120,7 +143,7 @@ public class MeshMaker
             for (int i = 0; i < ring; i++)
             {
                 int n = (i + 1) % ring;
-                Quad(start + k * ring + i, start + (k + 1) * ring + i, start + (k + 1) * ring + n, start + k * ring + n);
+                Quad(start + k * ring + i, start + k * ring + n, start + (k + 1) * ring + n, start + (k + 1) * ring + i);
             }
         Cap(start, ring, new Vector3(0, 0, -b), c, false);
         Cap(start + bevel * ring, ring, new Vector3(0, 0, b), c, true);
@@ -130,7 +153,7 @@ public class MeshMaker
     void Cap(int ringStart, int ring, Vector3 center, Color c, bool flip)
     {
         int first = pos.Count; // alohida cho'qqilar: old yuza tekis yoritilsin
-        for (int i = 0; i < ring; i++) Add(pos[ringStart + i], c);
+        for (int i = 0; i < ring; i++) { pos.Add(pos[ringStart + i]); nor.Add(Vector3.zero); col.Add(c.linear); }
         int mid = Add(center, c);
         for (int i = 0; i < ring; i++)
         {
@@ -155,6 +178,121 @@ public class MeshMaker
             int f = Add(at + q * Vector3.Scale((d - u + v) * 0.5f, size), c);
             Quad(a, f, e, b);
         }
+        return this;
+    }
+
+    /// <summary>Hamma qirrasi yumaloq quti: o'yinchoqdek yumshoq ko'rinadi.</summary>
+    public MeshMaker Soft(Vector3 at, Vector3 size, float r, Color c, int seg = 4)
+    {
+        var h = size * 0.5f;
+        r = Mathf.Min(r, Mathf.Min(h.x, Mathf.Min(h.y, h.z)) * 0.999f);
+        var inner = h - Vector3.one * r;
+        int side = (seg + 1) * 2;
+        for (int f = 0; f < 6; f++)
+        {
+            int ax = f / 2, au = (ax + 1) % 3, av = (ax + 2) % 3;
+            float sign = f % 2 == 0 ? 1 : -1;
+            int start = pos.Count;
+            for (int i = 0; i < side; i++)
+                for (int j = 0; j < side; j++)
+                {
+                    float U(int k, int axis)
+                    {
+                        bool low = k <= seg;
+                        float t = low ? 1 - (float)k / seg : (float)(k - seg - 1) / seg;
+                        return (low ? -1 : 1) * (inner[axis] + r * Mathf.Tan(t * Mathf.PI * 0.25f));
+                    }
+                    var p = Vector3.zero;
+                    p[ax] = sign * h[ax];
+                    p[au] = U(i, au);
+                    p[av] = U(j, av);
+                    var q = new Vector3(Mathf.Clamp(p.x, -inner.x, inner.x), Mathf.Clamp(p.y, -inner.y, inner.y), Mathf.Clamp(p.z, -inner.z, inner.z));
+                    var n = (p - q).normalized;
+                    Add(at + q + n * r, c, n);
+                }
+            for (int i = 0; i < side - 1; i++)
+                for (int j = 0; j < side - 1; j++)
+                {
+                    int a = start + i * side + j, b = a + side;
+                    if (sign > 0) Quad(a, b, b + 1, a + 1); else Quad(a, a + 1, b + 1, b);
+                }
+        }
+        return this;
+    }
+
+    /// <summary>Nuqtalar bo'ylab egilgan silliq trubka (dasta, dum, novda); uchlari yumaloq.</summary>
+    public MeshMaker Tube(Vector3[] path, float r0, float r1, Color c, int sides = 10, int smooth = 6)
+    {
+        var pts = new List<Vector3>();
+        for (int i = 0; i < path.Length - 1; i++)
+            for (int k = 0; k < smooth; k++)
+            {
+                float t = (float)k / smooth;
+                Vector3 a = path[Mathf.Max(i - 1, 0)], b = path[i], d = path[i + 1], e = path[Mathf.Min(i + 2, path.Length - 1)];
+                pts.Add(0.5f * (2 * b + (d - a) * t + (2 * a - 5 * b + 4 * d - e) * t * t + (3 * b - a - 3 * d + e) * t * t * t));
+            }
+        pts.Add(path[path.Length - 1]);
+        int start = pos.Count;
+        var side = Vector3.zero;
+        for (int i = 0; i < pts.Count; i++)
+        {
+            var dir = (pts[Mathf.Min(i + 1, pts.Count - 1)] - pts[Mathf.Max(i - 1, 0)]).normalized;
+            if (i == 0) side = Vector3.Cross(dir, Mathf.Abs(dir.y) > 0.9f ? Vector3.right : Vector3.up).normalized;
+            side = (side - dir * Vector3.Dot(side, dir)).normalized;
+            var up = Vector3.Cross(dir, side);
+            float r = Mathf.Lerp(r0, r1, (float)i / (pts.Count - 1));
+            for (int k = 0; k < sides; k++)
+            {
+                float a = k * Mathf.PI * 2 / sides;
+                var n = side * Mathf.Cos(a) + up * Mathf.Sin(a);
+                Add(pts[i] + n * r, c, n);
+            }
+        }
+        for (int i = 0; i < pts.Count - 1; i++)
+            for (int k = 0; k < sides; k++)
+            {
+                int k2 = (k + 1) % sides;
+                Quad(start + i * sides + k, start + i * sides + k2, start + (i + 1) * sides + k2, start + (i + 1) * sides + k);
+            }
+        Ball(pts[0], Vector3.one * r0, c, 10);
+        Ball(pts[pts.Count - 1], Vector3.one * r1, c, 10);
+        return this;
+    }
+
+    /// <summary>Shar yuzasidagi ko'pburchak dog' (koptok naqshi, tuxum xollari).</summary>
+    public MeshMaker Patch(Vector3 center, Vector3 size, Vector3 dir, float angle, int corners, Color c, float turn = 0)
+    {
+        dir.Normalize();
+        var u = Vector3.Cross(dir, Mathf.Abs(dir.y) > 0.9f ? Vector3.right : Vector3.up).normalized;
+        var v = Vector3.Cross(dir, u);
+        const int rings = 4;
+        int around = corners * 6, start = pos.Count;
+        for (int r = 0; r <= rings; r++)
+            for (int k = 0; k < around; k++)
+            {
+                float a = k * Mathf.PI * 2 / around, part = Mathf.PI * 2 / corners;
+                float edge = Mathf.Cos(part * 0.5f) / Mathf.Cos(Mathf.Repeat(a, part) - part * 0.5f);
+                float t = angle * edge * r / rings;
+                var d = dir * Mathf.Cos(t) + (u * Mathf.Cos(a + turn) + v * Mathf.Sin(a + turn)) * Mathf.Sin(t);
+                Add(center + Vector3.Scale(d, size) * 1.012f, c, new Vector3(d.x / size.x, d.y / size.y, d.z / size.z).normalized);
+            }
+        for (int r = 0; r < rings; r++)
+            for (int k = 0; k < around; k++)
+            {
+                int n = (k + 1) % around;
+                Quad(start + r * around + k, start + (r + 1) * around + k, start + (r + 1) * around + n, start + r * around + n);
+            }
+        return this;
+    }
+
+    /// <summary>Tekis to'rtburchak; ranglar har burchak uchun alohida (nur, kamalak, o't).</summary>
+    public MeshMaker Sheet(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color ca, Color cb, Color cc, Color cd, Vector3 normal = default) => Sheet(a, b, c, d, ca, cb, cc, cd, normal, normal, normal, normal);
+
+    public MeshMaker Sheet(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color ca, Color cb, Color cc, Color cd, Vector3 na, Vector3 nb, Vector3 nc, Vector3 nd)
+    {
+        int i = Add(a, ca, na);
+        Add(b, cb, nb); Add(c, cc, nc); Add(d, cd, nd);
+        Quad(i, i + 1, i + 2, i + 3);
         return this;
     }
 

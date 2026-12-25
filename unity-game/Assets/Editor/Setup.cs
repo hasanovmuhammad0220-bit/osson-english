@@ -41,6 +41,18 @@ public static class Setup
         AssetDatabase.AddObjectToAsset(font.atlasTextures[0], font);
         AssetDatabase.AddObjectToAsset(font.material, font);
 
+        // Keyin qo'shiladigan so'zlarda boshqa harf uchrasa, shu zaxira shrift uni o'yin ichida chizadi
+        var extra = TMP_FontAsset.CreateFontAsset(ttf, 48, 6, GlyphRenderMode.SDFAA, 512, 512, AtlasPopulationMode.Dynamic, true);
+        extra.name = "OssonFont zaxira";
+        AssetDatabase.AddObjectToAsset(extra, font);
+        extra.atlasTextures[0].name = "Zaxira Atlas";
+        extra.material.name = "Zaxira Material";
+        AssetDatabase.AddObjectToAsset(extra.atlasTextures[0], font);
+        AssetDatabase.AddObjectToAsset(extra.material, font);
+        font.fallbackFontAssetTable = new System.Collections.Generic.List<TMP_FontAsset> { extra };
+        font.boldSpacing = 1;
+        EditorUtility.SetDirty(font);
+
         var settings = new SerializedObject(AssetDatabase.LoadAssetAtPath<TMP_Settings>("Assets/TextMesh Pro/Resources/TMP Settings.asset"));
         settings.FindProperty("m_defaultFontAsset").objectReferenceValue = font;
         settings.FindProperty("m_defaultSpriteAsset").objectReferenceValue = null;
@@ -56,10 +68,10 @@ public static class Setup
 
         var sun = new GameObject("Quyosh").AddComponent<Light>();
         sun.type = LightType.Directional;
-        sun.color = new Color(1f, 0.93f, 0.80f);
-        sun.intensity = 0.95f;
+        sun.color = new Color(1f, 0.90f, 0.70f);
+        sun.intensity = 1.12f;
         sun.shadows = LightShadows.Soft;
-        sun.shadowStrength = 0.75f;
+        sun.shadowStrength = 0.8f;
         sun.transform.rotation = Quaternion.Euler(52, 28, 0);
 
         var cam = new GameObject("Kamera").AddComponent<Camera>();
@@ -67,10 +79,10 @@ public static class Setup
         cam.clearFlags = CameraClearFlags.Skybox;
         cam.nearClipPlane = 1;
         cam.farClipPlane = 140;
-        cam.allowHDR = false;
+        cam.allowHDR = true;
         cam.gameObject.AddComponent<AudioListener>();
         var data = cam.gameObject.AddComponent<UniversalAdditionalCameraData>();
-        data.renderPostProcessing = false;
+        data.renderPostProcessing = true;
         data.renderShadows = true;
 
         Directory.CreateDirectory("Assets/Materials");
@@ -83,6 +95,7 @@ public static class Setup
         RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
         RenderSettings.fog = false;
 
+        MakeLook();
         var game = new SerializedObject(new GameObject("Game").AddComponent<Game>());
         void Set(string f, Object o)
         {
@@ -93,6 +106,9 @@ public static class Setup
         Set("bubbleShader", Shader.Find("Osson/Bubble"));
         Set("pictureShader", Shader.Find("Osson/Picture"));
         Set("particleShader", Shader.Find("Osson/Particle"));
+        Set("glowShader", Shader.Find("Osson/Glow"));
+        Set("waterShader", Shader.Find("Osson/Water"));
+        Set("cloudShader", Shader.Find("Osson/Cloud"));
         Set("font", font);
         Set("cam", cam);
         game.ApplyModifiedPropertiesWithoutUndo();
@@ -100,6 +116,39 @@ public static class Setup
         Directory.CreateDirectory("Assets/Scenes");
         EditorSceneManager.SaveScene(scene, ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+    }
+
+    /// <summary>Yorug'lik jilosi, rang va chet qorayishi. Kuchsiz telefonda Game.ApplyQuality o'chiradi.</summary>
+    static void MakeLook()
+    {
+        const string path = "Assets/Settings/Jilo.asset";
+        AssetDatabase.DeleteAsset(path);
+        var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+        AssetDatabase.CreateAsset(profile, path);
+        T Add<T>() where T : VolumeComponent
+        {
+            var c = profile.Add<T>(false);
+            AssetDatabase.AddObjectToAsset(c, profile);
+            return c;
+        }
+        var bloom = Add<Bloom>();
+        bloom.threshold.Override(1.0f);
+        bloom.intensity.Override(0.5f);
+        bloom.scatter.Override(0.62f);
+        bloom.maxIterations.Override(4);
+        bloom.highQualityFiltering.Override(false);
+        var color = Add<ColorAdjustments>();
+        color.postExposure.Override(0.04f);
+        color.contrast.Override(8);
+        color.saturation.Override(12);
+        var vignette = Add<Vignette>();
+        vignette.color.Override(new Color(0.10f, 0.12f, 0.38f));
+        vignette.intensity.Override(0.20f);
+        vignette.smoothness.Override(0.55f);
+        EditorUtility.SetDirty(profile);
+        var v = new GameObject("Jilo").AddComponent<Volume>();
+        v.isGlobal = true;
+        v.sharedProfile = profile;
     }
 
     static void Settings()

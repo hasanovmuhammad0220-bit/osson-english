@@ -81,7 +81,7 @@ public static class PlayCheck
         {
             var target = g.Items.First(i => i.Word == g.Current.target);
             Check(g.Items.Count(i => i.gameObject.activeSelf) == 4, "4 ta buyum tushyapti");
-            Check(g.Items.All(i => i.GetComponentsInChildren<MeshRenderer>().First(r => r.name == "Rasm").enabled), "rasmlar yuklandi");
+            Check(g.Items.All(i => i.GetComponentsInChildren<MeshRenderer>().First(r => r.name == "Rasm").enabled || Models.Get(i.Word.image) != null), "har buyumning modeli yoki rasmi bor");
             int before = g.Score;
             g.Tap(target);
             Check(g.Score > before && g.Lives == 3, "to'g'ri javob ball beradi");

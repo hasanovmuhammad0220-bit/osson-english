@@ -12,7 +12,7 @@ using UnityEngine.Scripting;
 /// </summary>
 public class Game : MonoBehaviour
 {
-    [SerializeField] Shader softShader, bubbleShader, pictureShader, particleShader;
+    [SerializeField] Shader softShader, bubbleShader, pictureShader, particleShader, glowShader, waterShader, cloudShader;
     [SerializeField] TMP_FontAsset font;
     [SerializeField] Camera cam;
 
@@ -48,12 +48,12 @@ public class Game : MonoBehaviour
         WebGLInput.captureAllKeyboardInput = false; // sahifadagi tugmalar klaviaturada ishlayversin
 #endif
         world = new GameObject("Manzara").AddComponent<World>();
-        world.Create(softShader, cam);
+        world.Create(softShader, glowShader, waterShader, cloudShader, particleShader, cam);
         sfx = gameObject.AddComponent<Sfx>();
         hud = new GameObject("Ekran").AddComponent<Hud>();
         hud.Create(font, m => sfx.Muted = m, sfx.Muted);
         hud.ShowGame(false);
-        for (int i = 0; i < items.Length; i++) items[i] = FallingItem.Create(transform, softShader, bubbleShader, pictureShader, font);
+        for (int i = 0; i < items.Length; i++) items[i] = FallingItem.Create(transform, softShader, bubbleShader, pictureShader, glowShader, font);
         sparks = MakeSparks();
         Fit();
         hud.ShowPanel("Tushadigan so'zlar", "So'zlar yuklanmoqda...", "", "", null);
@@ -111,7 +111,7 @@ public class Game : MonoBehaviour
         foreach (var i in items) i.Hide();
         hud.SetWord(round.target.en);
         var v = world.View;
-        float halfW = Mathf.Min(v.width * 0.5f, 6.6f), edge = halfW - FallingItem.Radius - 0.14f;
+        float halfW = Mathf.Min(v.width * 0.5f, 6.6f), edge = halfW - FallingItem.Radius - (world.Portrait ? 0.20f : 0.14f);
         float top = v.yMax + FallingItem.Radius + 0.25f;
         float gap = world.Portrait ? 3.15f : 0;
         // Telefonda 4 ta buyum ikki qator bo'lib tushadi, shunda har biri katta ko'rinadi
@@ -140,6 +140,9 @@ public class Game : MonoBehaviour
     void Update()
     {
         if (screen.x != cam.pixelWidth || screen.y != cam.pixelHeight) Fit();
+#if !UNITY_EDITOR
+        WatchSpeed();
+#endif
         if (phase != Phase.Playing) return;
 
         var hover = Pick(Input.mousePosition);
@@ -247,10 +250,35 @@ public class Game : MonoBehaviour
         world.Fit();
         hud.Fit(world.Portrait);
 #if !UNITY_EDITOR
-        // Juda aniq (retina) ekranlarda telefon qizib ketmasin
-        if (UniversalRenderPipeline.asset != null)
-            UniversalRenderPipeline.asset.renderScale = Mathf.Clamp(1600f / Mathf.Max(Screen.width, Screen.height), 0.6f, 1f);
+        ApplyQuality();
 #endif
+    }
+
+    // ---- Tezlik: kuchsiz telefonda bezaklar o'zi kamayadi ----
+
+    int quality; // 0 — to'liq, 1 — nur effektlari o'chiq, 2 — soyalar ham o'chiq va tasvir yengilroq
+    float slowTime;
+
+    void WatchSpeed()
+    {
+        if (quality >= 2 || Time.timeSinceLevelLoad < 3) return;
+        float dt = Time.unscaledDeltaTime;
+        if (dt > 0.5f) return; // sahifa fonda turgan edi
+        slowTime = dt > 1 / 32f ? slowTime + dt : Mathf.Max(0, slowTime - dt * 0.5f);
+        if (slowTime < 2) return;
+        slowTime = 0;
+        quality++;
+        ApplyQuality();
+    }
+
+    void ApplyQuality()
+    {
+        // Juda aniq (retina) ekranlarda telefon qizib ketmasin
+        float limit = quality == 0 ? 1600 : quality == 1 ? 1300 : 960;
+        if (UniversalRenderPipeline.asset != null) UniversalRenderPipeline.asset.renderScale = Mathf.Clamp(limit / Mathf.Max(Screen.width, Screen.height), 0.45f, 1f);
+        var data = cam.GetUniversalAdditionalCameraData();
+        data.renderPostProcessing = quality == 0;
+        data.renderShadows = quality < 2;
     }
 
     // ---- Zarrachalar ----

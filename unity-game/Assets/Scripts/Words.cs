@@ -42,7 +42,7 @@ public class RoundPicker
     {
         rnd = new System.Random(seed);
         foreach (var w in source)
-            if (w != null && !string.IsNullOrEmpty(w.en) && !string.IsNullOrEmpty(w.uz) && !string.IsNullOrEmpty(w.image)) words.Add(w);
+            if (w != null && !string.IsNullOrEmpty(w.en) && !string.IsNullOrEmpty(w.uz)) words.Add(w); // rasmi yo'q so'z ham qatnashadi
     }
 
     /// <summary>Keyingi raund. 4 ta har xil so'z topilmasa null.</summary>
@@ -105,7 +105,7 @@ public class RoundPicker
 
     public static bool Differs(GameWord a, GameWord b)
     {
-        if (a.image == b.image || string.Equals(a.en, b.en, StringComparison.OrdinalIgnoreCase)) return false;
+        if ((a.image == b.image && !string.IsNullOrEmpty(a.image)) || string.Equals(a.en, b.en, StringComparison.OrdinalIgnoreCase)) return false;
         var left = Meanings(a.uz);
         foreach (var m in Meanings(b.uz)) if (left.Contains(m)) return false;
         return true;
@@ -140,11 +140,14 @@ public class RoundPicker
         }
     }
 
+#if UNITY_EDITOR
     /// <summary>Faqat Unity muharririda sinash uchun (saytda so'zlarni server beradi).</summary>
     public const string Sample = "{\"words\":[" +
         "{\"en\":\"apple\",\"uz\":\"olma\",\"image\":\"red_apple\"},{\"en\":\"book\",\"uz\":\"kitob\",\"image\":\"open_book\"}," +
         "{\"en\":\"cat\",\"uz\":\"mushuk\",\"image\":\"cat\"},{\"en\":\"dog\",\"uz\":\"it\",\"image\":\"dog\"}," +
         "{\"en\":\"egg\",\"uz\":\"tuxum\",\"image\":\"egg\"},{\"en\":\"house\",\"uz\":\"uy\",\"image\":\"house\"}," +
         "{\"en\":\"orange\",\"uz\":\"apelsin\",\"image\":\"tangerine\"},{\"en\":\"pen\",\"uz\":\"ruchka\",\"image\":\"pen\"}," +
-        "{\"en\":\"bag\",\"uz\":\"sumka\",\"image\":\"handbag\"},{\"en\":\"ball\",\"uz\":\"to'p\",\"image\":\"soccer_ball\"}]}";
+        "{\"en\":\"bag\",\"uz\":\"sumka\",\"image\":\"handbag\"},{\"en\":\"ball\",\"uz\":\"to'p\",\"image\":\"soccer_ball\"}," +
+        "{\"en\":\"door\",\"uz\":\"eshik\",\"image\":\"door\"},{\"en\":\"chair\",\"uz\":\"stul\",\"image\":\"chair\"}]}";
+#endif
 }

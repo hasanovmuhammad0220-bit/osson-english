@@ -42,14 +42,15 @@ public static class Shots
         var words = JsonUtility.FromJson<WordList>(RoundPicker.Sample).words;
         GameWord W(string en) => words.First(w => w.en == en);
         var r = target == "book"
-            ? new Round { target = W("book"), options = new List<GameWord> { W("house"), W("book"), W("cat"), W("apple") } }
-            : new Round { target = W("ball"), options = new List<GameWord> { W("ball"), W("orange"), W("dog"), W("bag") } };
+            ? new Round { target = W("book"), options = new List<GameWord> { W("door"), W("book"), W("chair"), W("apple") } }
+            : new Round { target = W("ball"), options = new List<GameWord> { W("ball"), W("cat"), W("dog"), W("orange") } };
         typeof(Game).GetField("upcoming", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(g, r);
     }
 
     static IEnumerable<bool> Work()
     {
         Directory.CreateDirectory("screenshots");
+        bool quick = System.Environment.GetEnvironmentVariable("OSSON_QUICK") == "1"; // faqat o'yin paytidagi rasm
         PlayerPrefs.DeleteKey("best");
         Time.captureDeltaTime = 1 / 30f;
         while (Object.FindAnyObjectByType<Hud>() == null) yield return true;
@@ -75,6 +76,7 @@ public static class Shots
             g.Begin();
             foreach (var _ in Round(g, world)) yield return true;
             Save(cam, rt, name + "-2-oyin");
+            if (quick) continue;
 
             Force(g, "ball");
             g.Tap(g.Items.First(i => i.Word == g.Current.target));

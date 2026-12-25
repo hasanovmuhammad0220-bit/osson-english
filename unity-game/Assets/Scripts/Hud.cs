@@ -67,7 +67,7 @@ public class Hud : MonoBehaviour
         });
 
         // Pastdagi inglizcha so'z
-        card = Pill("So'z", game, new Vector2(0.5f, 0), new Vector2(0, 100), new Vector2(560, 148), Color.white, 1f);
+        card = Pill("So'z", game, new Vector2(0.5f, 0), new Vector2(0, 100), new Vector2(560, 148), Color.white, 1f, World.Hex("BFD3FF"));
         var hint = Text("Savol", card, 24, Muted, FontStyles.Normal);
         hint.rectTransform.offsetMin = new Vector2(20, 98);
         hint.rectTransform.offsetMax = new Vector2(-20, -10);
@@ -76,13 +76,13 @@ public class Hud : MonoBehaviour
         word.rectTransform.offsetMin = new Vector2(28, 14);
         word.rectTransform.offsetMax = new Vector2(-28, -46);
         word.enableAutoSizing = true;
-        word.fontSizeMin = 30;
+        word.fontSizeMin = 18;
         word.fontSizeMax = 66;
         word.textWrappingMode = TextWrappingModes.NoWrap;
 
         // To'g'ri / noto'g'ri xabari
         toast = Pill("Xabar", game, new Vector2(0.5f, 1), new Vector2(0, -210), new Vector2(520, 120), Good, 1f);
-        toastBack = toast.GetChild(1).GetComponent<Image>();
+        toastBack = toast.Find("Fon").GetComponent<Image>();
         toastGroup = toast.gameObject.AddComponent<CanvasGroup>();
         toastTitle = Text("Sarlavha", toast, 44, Color.white, FontStyles.Bold);
         toastText = Text("Izoh", toast, 28, Color.white, FontStyles.Bold);
@@ -95,7 +95,7 @@ public class Hud : MonoBehaviour
         panelGroup = panel.gameObject.AddComponent<CanvasGroup>();
         var dim = panel.gameObject.AddComponent<Image>();
         dim.color = new Color(0.07f, 0.16f, 0.36f, 0.34f);
-        menu = Pill("Karta", panel, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(600, 500), Color.white, 1f);
+        menu = Pill("Karta", panel, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(600, 500), Color.white, 1f, World.Hex("BFD3FF"));
         title = Text("Sarlavha", menu, 52, Navy, FontStyles.Bold);
         Place(title, 0.72f, 0.94f);
         title.enableAutoSizing = true;
@@ -105,7 +105,7 @@ public class Hud : MonoBehaviour
         Place(body, 0.40f, 0.72f);
         best = Text("Natija", menu, 28, Good, FontStyles.Bold);
         Place(best, 0.28f, 0.40f);
-        var b = Pill("Tugma", menu, new Vector2(0.5f, 0), new Vector2(0, 84), new Vector2(380, 92), Brand);
+        var b = Pill("Tugma", menu, new Vector2(0.5f, 0), new Vector2(0, 84), new Vector2(380, 92), Brand, 0, World.Hex("1B45B4"));
         button = Text("Matn", b, 36, Color.white, FontStyles.Bold);
         MakeButton(b, () => onButton?.Invoke());
 
@@ -177,14 +177,14 @@ public class Hud : MonoBehaviour
 
     void Update()
     {
-        float dt = Time.unscaledDeltaTime;
+        float dt = Time.deltaTime;
         toastTime += dt; cardTime += dt; scoreTime += dt; heartTime += dt; panelTime += dt;
 
         float inT = Mathf.Clamp01(toastTime / 0.28f), outT = Mathf.Clamp01((toastTime - toastLength) / 0.2f);
         toastGroup.alpha = Mathf.Min(1, inT * 2) * (1 - outT);
         toast.localScale = Vector3.one * Mathf.LerpUnclamped(0.6f, 1, Back(inT));
         card.localScale = Vector3.one * Mathf.LerpUnclamped(0.82f, 1, Back(Mathf.Clamp01(cardTime / 0.35f)));
-        scoreBox.localScale = Vector3.one * (1 + 0.14f * Mathf.Sin(Mathf.Clamp01(scoreTime / 0.3f) * Mathf.PI));
+        scoreBox.localScale = Vector3.one * (1 + 0.06f * Mathf.Sin(Mathf.Clamp01(scoreTime / 0.3f) * Mathf.PI));
         for (int i = 0; i < 3; i++)
             hearts[i].rectTransform.localScale = Vector3.one * (i == brokenHeart ? 1 + 0.5f * Mathf.Sin(Mathf.Clamp01(heartTime / 0.4f) * Mathf.PI) : 1);
 
@@ -223,7 +223,7 @@ public class Hud : MonoBehaviour
     }
 
     /// <summary>Yumaloq burchakli, yumshoq soyali quti. radius: 2 — to'liq dumaloq, 1 — yumaloqroq karta.</summary>
-    RectTransform Pill(string name, Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, Color c, float radius = 0)
+    RectTransform Pill(string name, Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, Color c, float radius = 0, Color? lip = null)
     {
         var r = Box(name, parent, anchor, anchor, pos, size);
         var sh = Box("Soya", r, Vector2.zero, Vector2.one, new Vector2(0, -7), new Vector2(44, 44)).gameObject.AddComponent<Image>();
@@ -231,6 +231,15 @@ public class Hud : MonoBehaviour
         sh.type = Image.Type.Sliced;
         sh.color = new Color(0.08f, 0.18f, 0.42f, 0.30f);
         sh.raycastTarget = false;
+        if (lip != null) // pastki qalin chet: tugma va karta bo'rtib turadi
+        {
+            var l = Box("Chet", r, Vector2.zero, Vector2.one, new Vector2(0, -9), Vector2.zero).gameObject.AddComponent<Image>();
+            l.sprite = round;
+            l.type = Image.Type.Sliced;
+            l.color = lip.Value;
+            l.raycastTarget = false;
+            if (radius == 0) l.pixelsPerUnitMultiplier = 60f / Mathf.Min(size.x, size.y);
+        }
         var im = Box("Fon", r, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject.AddComponent<Image>();
         im.sprite = round;
         im.type = Image.Type.Sliced;
@@ -263,7 +272,7 @@ public class Hud : MonoBehaviour
 
     void MakeButton(RectTransform r, Action action)
     {
-        var im = r.GetChild(1).GetComponent<Image>();
+        var im = r.Find("Fon").GetComponent<Image>();
         im.raycastTarget = true;
         var b = r.gameObject.AddComponent<Button>();
         b.targetGraphic = im;

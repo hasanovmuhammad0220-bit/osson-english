@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Networking;
 
-/// <summary>So'z rasmlarini faqat kerak bo'lganda saytdan (/game/img/nom.png) oladi va eslab qoladi.</summary>
+/// <summary>3D modeli yo'q so'zlarning rasmini faqat kerak bo'lganda saytdan (/game/img/nom.png) oladi va eslab qoladi.</summary>
 public class ImageStore
 {
     readonly Dictionary<string, Texture2D> cache = new Dictionary<string, Texture2D>();
@@ -19,7 +19,7 @@ public class ImageStore
 #endif
     }
 
-    public Texture2D Get(string name) => cache.TryGetValue(name, out var t) ? t : null;
+    public Texture2D Get(string name) => !string.IsNullOrEmpty(name) && cache.TryGetValue(name, out var t) ? t : null;
 
     /// <summary>Raunddagi hamma rasmni bir vaqtda yuklaydi. Rasm kelmasa ham o'yin davom etadi: o'zbekcha matn ko'rinadi.</summary>
     public IEnumerator Load(List<GameWord> words)
@@ -29,7 +29,7 @@ public class ImageStore
             var jobs = new List<(string name, UnityWebRequest req)>();
             foreach (var w in words)
             {
-                if (cache.ContainsKey(w.image)) continue;
+                if (string.IsNullOrEmpty(w.image) || cache.ContainsKey(w.image) || Models.Get(w.image) != null) continue;
                 var req = UnityWebRequest.Get(Url(w.image));
                 req.timeout = 8;
                 req.SendWebRequest();
@@ -49,6 +49,7 @@ public class ImageStore
                         cache[name] = tex;
                     }
                 }
+                else if (req.responseCode == 404 || attempt == 1 && !cache.ContainsKey(name)) cache[name] = null; // saytda bunday rasm yo'q: matn ko'rsatiladi
                 req.Dispose();
             }
         }
