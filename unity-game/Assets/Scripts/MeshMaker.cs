@@ -19,6 +19,131 @@ public class MeshMaker
 
     public MeshMaker At(Matrix4x4 m) { place = m; return this; }
 
+    public Matrix4x4 Place { get => place; set => place = value; }
+    public int Triangles => tri.Count / 3;
+
+    /// <summary>Hamma shaklni markazga suradi va berilgan radiusli sharga sig'diradi.</summary>
+    public MeshMaker Fit(float radius)
+    {
+        if (pos.Count == 0) return this;
+        Vector3 lo = pos[0], hi = pos[0];
+        foreach (var p in pos) { lo = Vector3.Min(lo, p); hi = Vector3.Max(hi, p); }
+        var mid = (lo + hi) * 0.5f;
+        float far = 0.001f;
+        foreach (var p in pos) far = Mathf.Max(far, (p - mid).magnitude);
+        float k = radius / far;
+        for (int i = 0; i < pos.Count; i++) pos[i] = (pos[i] - mid) * k;
+        return this;
+    }
+
+    static float Area(IList<Vector2> p)
+    {
+        float a = 0;
+        for (int i = 0, j = p.Count - 1; i < p.Count; j = i++) a += p[j].x * p[i].y - p[i].x * p[j].y;
+        return a * 0.5f;
+    }
+
+    /// <summary>Har qanday tekis chizma qalin va qirrasi yumaloq shaklga aylanadi; old tomoni -Z.</summary>
+    public MeshMaker Extrude(List<Vector2> p, float depth, float bevel, Color c)
+    {
+        if (Area(p) < 0) p.Reverse();
+        const int steps = 3;
+        int ring = p.Count, start = pos.Count;
+        float h = depth * 0.5f;
+        bevel = Mathf.Min(bevel, h);
+        var side = new Vector2[ring];
+        var miter = new Vector2[ring];
+        for (int i = 0; i < ring; i++)
+        {
+            Vector2 a = (p[i] - p[(i + ring - 1) % ring]).normalized, b = (p[(i + 1) % ring] - p[i]).normalized;
+            var n = new Vector2(a.y + b.y, -a.x - b.x).normalized;
+            side[i] = n;
+            miter[i] = n / Mathf.Max(0.5f, Vector2.Dot(n, new Vector2(a.y, -a.x)));
+        }
+        for (int k = 0; k <= steps * 2 + 1; k++)
+        {
+            bool front = k <= steps;
+            float t = Mathf.PI * 0.5f * (front ? k : k - 1) / steps;
+            float inset = bevel * (1 - Mathf.Sin(t)), z = (front ? -h + bevel : h - bevel) - bevel * Mathf.Cos(t);
+            for (int i = 0; i < ring; i++)
+            {
+                var q = p[i] - miter[i] * inset;
+                Add(new Vector3(q.x, q.y, z), c, new Vector3(side[i].x * Mathf.Sin(t), side[i].y * Mathf.Sin(t), -Mathf.Cos(t)));
+            }
+        }
+        for (int k = 0; k <= steps * 2; k++)
+            for (int i = 0; i < ring; i++)
+            {
+                int n = (i + 1) % ring;
+                Quad(start + k * ring + i, start + k * ring + n, start + (k + 1) * ring + n, start + (k + 1) * ring + i);
+            }
+        var ears = Ears(p);
+        for (int f = 0; f < 2; f++)
+        {
+            int first = pos.Count;
+            for (int i = 0; i < ring; i++) { var q = p[i] - miter[i] * bevel; Add(new Vector3(q.x, q.y, f == 0 ? -h : h), c, f == 0 ? Vector3.back : Vector3.forward); }
+            for (int i = 0; i < ears.Count; i += 3)
+            {
+                tri.Add(first + ears[i]);
+                tri.Add(first + ears[i + (f == 0 ? 2 : 1)]);
+                tri.Add(first + ears[i + (f == 0 ? 1 : 2)]);
+            }
+        }
+        return this;
+    }
+
+    static List<int> Ears(List<Vector2> p)
+    {
+        var left = new List<int>();
+        for (int i = 0; i < p.Count; i++) left.Add(i);
+        var res = new List<int>();
+        float Cross(Vector2 a, Vector2 b, Vector2 c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+        while (left.Count > 3)
+        {
+            bool cut = false;
+            for (int i = 0; i < left.Count && !cut; i++)
+            {
+                int ia = left[(i + left.Count - 1) % left.Count], ib = left[i], ic = left[(i + 1) % left.Count];
+                if (Cross(p[ia], p[ib], p[ic]) <= 1e-7f) continue;
+                bool ok = true;
+                foreach (var j in left)
+                    if (j != ia && j != ib && j != ic && Cross(p[ia], p[ib], p[j]) >= 0 && Cross(p[ib], p[ic], p[j]) >= 0 && Cross(p[ic], p[ia], p[j]) >= 0) { ok = false; break; }
+                if (!ok) continue;
+                res.Add(ia); res.Add(ib); res.Add(ic);
+                left.RemoveAt(i);
+                cut = true;
+            }
+            if (!cut) left.RemoveAt(0); // deyarli bir chiziqdagi nuqta
+        }
+        res.AddRange(left);
+        return res;
+    }
+
+    /// <summary>Yostiqdek shishgan shakl (yurak, barg, gulbarg): chizma markazga qarab qavariq bo'ladi.</summary>
+    public MeshMaker Puff(List<Vector2> p, float thick, Color c)
+    {
+        if (Area(p) < 0) p.Reverse();
+        var mid = Vector2.zero;
+        foreach (var q in p) mid += q / p.Count;
+        const int steps = 7;
+        int ring = p.Count, start = pos.Count;
+        Add(new Vector3(mid.x, mid.y, -thick * 0.5f), c);
+        for (int k = 1; k < steps * 2; k++)
+        {
+            float t = Mathf.PI * 0.5f * k / steps, r = Mathf.Sin(t);
+            foreach (var q in p) { var o = mid + (q - mid) * r; Add(new Vector3(o.x, o.y, -Mathf.Cos(t) * thick * 0.5f), c); }
+        }
+        int end = Add(new Vector3(mid.x, mid.y, thick * 0.5f), c);
+        for (int i = 0; i < ring; i++)
+        {
+            int n = (i + 1) % ring, last = start + 1 + (steps * 2 - 2) * ring;
+            tri.Add(start); tri.Add(start + 1 + n); tri.Add(start + 1 + i);
+            tri.Add(end); tri.Add(last + i); tri.Add(last + n);
+            for (int k = 0; k < steps * 2 - 2; k++) Quad(start + 1 + k * ring + i, start + 1 + k * ring + n, start + 1 + (k + 1) * ring + n, start + 1 + (k + 1) * ring + i);
+        }
+        return this;
+    }
+
     public Mesh Build(string name)
     {
         var m = new Mesh { name = name };

@@ -7,7 +7,7 @@ using UnityEngine;
 /// Ro'yxatda yo'q nom uchun o'yin rasmni saytdan oladi, shuning uchun yangi so'z qo'shilganda bu faylni o'zgartirish shart emas.
 /// Har model taxminan 0.8 radiusli sharga sig'adi, old tomoni -Z ga qaragan.
 /// </summary>
-public static class Models
+public static partial class Models
 {
     static readonly Dictionary<string, Mesh> cache = new Dictionary<string, Mesh>();
     static Color C(string hex) => World.Hex(hex);
@@ -19,20 +19,26 @@ public static class Models
         ["egg"] = Egg, ["tangerine"] = Orange, ["pen"] = Pen, ["handbag"] = Bag, ["cat"] = Cat, ["dog"] = Dog,
     };
 
-    public static IEnumerable<string> Names => list.Keys;
+    public static IEnumerable<string> Names { get { foreach (var k in list.Keys) yield return k; foreach (var k in more.Keys) yield return k; } }
 
-    /// <summary>Model bo'lmasa null.</summary>
+    /// <summary>Model bo'lmasa null. Har model birinchi kerak bo'lganda yasaladi va saqlanadi.</summary>
     public static Mesh Get(string image)
     {
-        if (string.IsNullOrEmpty(image) || !list.TryGetValue(image, out var make)) return null;
-        if (!cache.TryGetValue(image, out var mesh))
+        if (string.IsNullOrEmpty(image)) return null;
+        if (cache.TryGetValue(image, out var mesh)) return mesh;
+        var maker = new MeshMaker();
+        if (list.TryGetValue(image, out var make)) make(maker);
+        else if (more.TryGetValue(image, out var draw))
         {
-            var m = new MeshMaker();
-            make(m);
-            cache[image] = mesh = m.Build(image);
+            m = maker;
+            In(0, 0, 0, -9, 0, 0, 1, draw); // sal tepadan ko'rinadi
+            maker.Fit(0.92f);
         }
-        return mesh;
+        else return null;
+        return cache[image] = maker.Build(image);
     }
+
+    public static bool Has(string image) => !string.IsNullOrEmpty(image) && (list.ContainsKey(image) || more.ContainsKey(image));
 
     static void Book(MeshMaker m)
     {

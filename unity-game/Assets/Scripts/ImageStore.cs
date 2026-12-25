@@ -29,7 +29,7 @@ public class ImageStore
             var jobs = new List<(string name, UnityWebRequest req)>();
             foreach (var w in words)
             {
-                if (string.IsNullOrEmpty(w.image) || cache.ContainsKey(w.image) || Models.Get(w.image) != null) continue;
+                if (string.IsNullOrEmpty(w.image) || cache.ContainsKey(w.image) || Models.Has(w.image)) continue;
                 var req = UnityWebRequest.Get(Url(w.image));
                 req.timeout = 8;
                 req.SendWebRequest();
