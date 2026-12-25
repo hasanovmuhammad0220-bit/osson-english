@@ -41,12 +41,12 @@ export function GameView() {
   const pct = Math.round(progress * 100);
   return (
     // h-dvh — telefon brauzerining paneli ochilib-yopilsa ham o'yin ekranga aniq sig'adi
-    <main className="flex h-dvh flex-col bg-bg">
-      <div className="p-3"><BackButton href="#/">&larr; Chiqish</BackButton></div>
+    <main className="flex h-dvh flex-col overflow-hidden bg-bg">
+      <div className="flex p-3"><BackButton href="#/">&larr; Chiqish</BackButton></div>
       <div className="relative min-h-0 flex-1">
         {/* key: Unity yopilgan canvas'ni qayta ishlatib bo'lmaydi, har urinishda yangisi kerak */}
         <canvas key={attempt} ref={canvas} id="unity-canvas" tabIndex={-1} aria-label="Tushadigan so'zlar o'yini"
-          className="block size-full touch-none outline-none" />
+          className="absolute inset-0 size-full touch-none outline-none" />
         {!ready && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-bg p-6 text-center">
             {error ? (
