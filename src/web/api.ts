@@ -102,6 +102,8 @@ export const api = {
   logout: () => call<{ ok: boolean }>("/auth/logout", { method: "POST" }),
   course: () => call<{ units: UnitSummary[]; user: PublicUser | null }>("/course"),
   lesson: (id: string) => call<{ lesson: PublicLesson }>(`/lessons/${encodeURIComponent(id)}`),
+  /** O'yin so'zlari: 1-darsdan yetib kelingan darsgacha. */
+  gameWords: () => call<{ words: Pick<Word, "en" | "uz" | "icon">[] }>("/game/words"),
   homework: (id: string) => call<HomeworkData>(`/lessons/${encodeURIComponent(id)}/homework`),
   submitHomework: (id: string, answers: Record<string, string>) =>
     call<SubmitResult>(`/lessons/${encodeURIComponent(id)}/homework/submit`, {

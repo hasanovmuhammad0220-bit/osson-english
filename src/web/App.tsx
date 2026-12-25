@@ -6,6 +6,7 @@ import { LessonPlayer } from "./components/LessonPlayer";
 import { Profile } from "./components/Profile";
 import { HomeworkView } from "./components/HomeworkView";
 import { AuthScreen } from "./components/AuthScreen";
+import { GameView } from "./components/GameView";
 import { Alphabet } from "./components/Alphabet";
 import { BackButton } from "./components/ui/BackButton";
 import { BrandLogo } from "./components/ui/BrandLogo";
@@ -17,6 +18,7 @@ type Route =
   | { name: "homework"; id: string }
   | { name: "profile" }
   | { name: "alphabet" }
+  | { name: "game" } // "Tushadigan so'zlar" o'yini: #/game
   | { name: "login"; error: string | null };
 
 function parseHash(): Route {
@@ -29,6 +31,7 @@ function parseHash(): Route {
   if (hw) return { name: "homework", id: hw[1] };
   if (h === "profile") return { name: "profile" };
   if (h === "alphabet") return { name: "alphabet" };
+  if (h === "game") return { name: "game" };
   const lg = /^login(?:\?error=([a-z_]{1,30}))?$/.exec(h);
   if (lg) return { name: "login", error: lg[1] ?? null };
   return { name: "home" };
@@ -116,6 +119,8 @@ export function App() {
   if (route.name === "homework") {
     return <HomeworkView key={route.id} lessonId={route.id} onExit={() => navigate("")} onUserUpdate={setUser} />;
   }
+
+  if (route.name === "game") return <GameView />;
 
   return (
     <div className="app">
