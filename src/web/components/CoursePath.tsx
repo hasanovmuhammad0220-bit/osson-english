@@ -55,7 +55,12 @@ export function CoursePath({ units, userName, unitId }: { units: UnitSummary[]; 
   return (
     <>
       <CourseHero userName={userName} done={done} total={all.length} current={current} />
-      <h2 className="mb-3 text-lg font-extrabold text-ink">Bo'limlar</h2>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="m-0 text-lg font-extrabold text-ink">Bo'limlar</h2>
+        <a href="#/game" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand px-4 font-bold text-white no-underline shadow-md transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-brand dark:text-[#0b1120]">
+          <img src="/img/3d/bullseye.webp" alt="" width={28} height={28} /> O'yin
+        </a>
+      </div>
       <div className="flex flex-col gap-3">
         {units.map((unit, ui) => (
           <UnitCard key={unit.id} unit={unit} number={ui + 1} isCurrent={unit.id === currentUnitId} />

@@ -1,6 +1,7 @@
 import { Hono, type Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { COURSE, LESSONS, PASS_RATIO, findLesson, gradeExercise, gradedExercises, homeworkQuizWords, quizWordsText, teacherContext } from "../content/course";
+import { collectWords } from "../content/review";
 import type { Exercise, Lesson } from "../content/types";
 import {
   type OAuthEnv, type Provider, authorizeUrl, exchangeCode, hashPassword, normalizeEmail,
@@ -428,6 +429,16 @@ app.get("/course", async (c) => {
     }),
   }));
   return c.json({ units, user: user ? publicUser(user) : null });
+});
+
+/**
+ * "Tushadigan so'zlar" o'yini uchun so'zlar: 1-darsdan foydalanuvchi yetib kelgan darsgacha (ochiq darslar).
+ * Takrorlash testlari hisobga olinmaydi, chunki ularda yangi so'z yo'q.
+ */
+app.get("/game/words", requireUser, async (c) => {
+  const progress = await progressMap(c.env.DB, c.get("user").id);
+  const open = LESSONS.filter((lesson, i) => lesson.kind !== "review" && isUnlocked(i, progress));
+  return c.json({ words: collectWords(open).map(({ en, uz, icon }) => ({ en, uz, icon })) });
 });
 
 app.get("/lessons/:id", requireUser, async (c) => {
