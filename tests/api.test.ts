@@ -621,6 +621,19 @@ describe("falling words game", () => {
     expect(names(words)).toEqual([...wordsOf("l1", "l2")].sort());
     for (const w of words) expect(w.uz && ICONS_3D[w.icon], w.en).toBeTruthy();
   });
+
+  it("picks up a lesson added to the course later, with no change to the game", async () => {
+    const cookie = await newSession();
+    await submitLesson(cookie, 0);
+    await submitHomework(cookie, 0);
+    const added = { ...LESSONS[1], id: "lnew", words: [{ en: "zebra", uz: "zebra", say: "zibra" }] };
+    LESSONS.splice(1, 0, added);
+    try {
+      expect((await gameWords(cookie)).map((w) => w.en)).toContain("zebra");
+    } finally {
+      LESSONS.splice(1, 1);
+    }
+  });
 });
 
 describe("AI teacher", () => {
